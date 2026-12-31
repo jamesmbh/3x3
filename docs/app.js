@@ -9,6 +9,7 @@ import { Listener } from './listen.js';
 import * as practicePage from './practicepage.js';
 import * as sandboxPage from './sandbox.js';
 import { cleanRun } from './drill.js';
+import * as choices from './choices.js';
 import { Cloud } from './cloud.js';
 import { CLOUD } from './config.js';
 import { holdOf } from './follow.js';
@@ -191,6 +192,7 @@ const cloud = new Cloud({
     showHistory();
   },
   cubes: { read: () => stored(MACS, {}), write: (all) => localStorage.setItem(MACS, JSON.stringify(all)) },
+  algs: choices,
   onChange: showAccount,
 });
 function showAccount() {
@@ -240,6 +242,7 @@ $('signForm').onsubmit = async (e) => {
   $('signGo').disabled = false;
 };
 $('signCancel').onclick = () => $('signDialog').close();
+document.addEventListener('algorithm-picked', () => cloud.algsChanged());
 // Signing in with the link happens in a new tab. The others notice it here.
 addEventListener('storage', (e) => {
   if (e.key !== 'cube-timer-cloud') return;
@@ -358,7 +361,7 @@ const practice = practicePage.createPractice({
 
 const sandbox = sandboxPage.createSandbox({ onDelete: (run) => save({ remove: run.date }) });
 
-// Any OLL or PLL done outside a scramble or a timed solve is recorded too, once turning pauses.
+// Any OLL or PLL done outside a scramble or a timed solve is recorded too, right away or, if it could still become another one, once turning pauses.
 let page = 'timer', heard = [], hearTimer = 0;
 const listener = new Listener({
   timesOf,
@@ -369,7 +372,7 @@ const listener = new Listener({
 });
 function hearOut() {
   clearTimeout(hearTimer);
-  if (pages[page]?.midway()) { hearTimer = setTimeout(hearOut, 1500); return; }
+  if (pages[page]?.midway()) { hearTimer = setTimeout(hearOut, 500); return; }
   listener.finish();
   saveHeard();
 }
@@ -387,7 +390,8 @@ function hear(event, used) {
   clearTimeout(hearTimer);
   if (used === Infinity) listener.clear();
   else if (used) { listener.taken(used); saveHeard(); }
-  else hearTimer = setTimeout(hearOut, 1500);
+  else if (listener.sure && !pages[page]?.midway()) hearOut();
+  else hearTimer = setTimeout(hearOut, listener.listed ? 500 : 900);
 }
 
 // The Timer, Sandbox and Practice pages share the cube on screen and its Gyro switch, and only the open one follows
@@ -416,7 +420,7 @@ const inspecting = () => session.phase === 'ready' && session.inspectFrom !== nu
 let ticking = false;
 function tick() {
   ticking = false;
-  if (session.phase === 'solving') $('time').textContent = format(performance.now() - startedAt);
+  if (session.phase === 'solving') $('time').textContent = format((session.stoppedAt ?? performance.now()) - startedAt);
   else if (inspecting() || holdFrom !== null) {
     if (inspecting()) showInspection(performance.now() - session.inspectFrom);
     if (holdFrom !== null) showHold();
@@ -482,6 +486,12 @@ $('startScramble').onclick = () => { session.startScramble(); showSession(); };
 const mustInspect = () => $('useInspection').checked && !inspecting();
 const canHold = () => session.phase === 'ready' && session.needsRelease && !mustInspect();
 function press() {
+  if (session.phase === 'solving') {
+    session.stop(performance.now());
+    showSession();
+    if (session.phase === 'solving' && session.byHand) setTimeout(() => { if (session.phase === 'solving' && session.stoppedAt !== null) { session.finish(); showSession(); } }, 300);
+    return;
+  }
   if (mixedUp()) {
     doneMixing();
     if (inspecting()) return;
@@ -512,7 +522,7 @@ for (const type of ['keydown', 'keyup']) {
 }
 addEventListener('blur', () => { if (holdFrom !== null) { holdFrom = null; showSession(); } });
 // Without a keyboard, hold the big numbers instead.
-$('time').onpointerdown = (e) => { if (e.button === 0 && canHold()) { $('time').setPointerCapture(e.pointerId); press(); } };
+$('time').onpointerdown = (e) => { if (e.button === 0 && (canHold() || session.phase === 'solving')) { $('time').setPointerCapture(e.pointerId); press(); } };
 $('time').onpointerup = letGo;
 $('time').onpointercancel = () => { holdFrom = null; showSession(); };
 $('time').oncontextmenu = (e) => { if (session.needsRelease) e.preventDefault(); };

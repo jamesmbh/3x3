@@ -47,6 +47,7 @@
   .algorithm button { display: block; font: inherit; text-align: left; padding: 0; border: 0; border-radius: 3px; background: none; color: inherit; cursor: pointer; }
   .algorithm button::after { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 0 4px 10px; border: solid var(--dim); border-width: 0 2px 2px 0; transform: rotate(45deg); }
   .algorithm button[aria-expanded=true]::after { margin-bottom: 0; transform: rotate(225deg); }
+  .algorithm li button::after { content: none; }
   .algorithm button:hover { color: var(--accent); }
   .algorithm ul { list-style: none; margin: 4px 0 2px; padding: 0; }
   .card .algorithm li { display: block; padding: 5px 0; border: 0; line-height: 1.3; font-size: 16px; font-weight: 400; }

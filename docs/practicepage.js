@@ -5,7 +5,7 @@ import { flip } from './moves.js';
 import { Follower } from './follow.js';
 import { ALTERNATIVES } from './alternatives.js';
 import { LIBRARY } from './cases.js';
-import { caseTitle as title, picture } from './library.js';
+import { algorithm, caseTitle as title, picture } from './library.js';
 import { cases } from './stats.js';
 import { format } from './solve.js';
 
@@ -52,7 +52,7 @@ export function createPractice({ timesOf, onRun, onDelete }) {
   });
 
   // Follows your turns through the algorithm, to show how far you are.
-  let follower = null, followed = null;
+  let follower = null, followed = null, shown = '';
   function follow() {
     if (followed === drill.current) return;
     followed = drill.current;
@@ -80,8 +80,12 @@ export function createPractice({ timesOf, onRun, onDelete }) {
     const open = $('showAlg').checked;
     // While you follow the setup step by step, only the setup goes green.
     const done = drill.phase === 'setup' && !drill.off.length && drill.step > 0 ? 0 : follower.done;
-    moves('practiceAlg', follower.alg.split(' ').slice(0, open ? undefined : done), (i) => (i < done ? 'got' : ''));
-    if (!open && !done) moves('practiceAlg', ['Hidden'], () => 'done');
+    const key = open ? `${set} ${drill.current.name} ${drill.current.alg}` : '';
+    if (open && shown !== key) algorithm(set, drill.current, $('practiceAlg'));
+    shown = key;
+    if (open) $('practiceAlg').paint(done === follower.done ? follower : null);
+    else if (done) moves('practiceAlg', follower.alg.split(' ').slice(0, done), () => 'got');
+    else moves('practiceAlg', ['Hidden'], () => 'done');
   }
 
   function choose(newSet, newChoice) {
@@ -179,6 +183,11 @@ export function createPractice({ timesOf, onRun, onDelete }) {
     }));
   }
 
+  document.addEventListener('algorithms', ({ detail: changed }) => {
+    if (!followed || !changed.has(`${followed.set} ${followed.name}`)) return;
+    followed = null;
+    show();
+  });
   $('practiceOrder').value = localStorage.getItem(ORDER) ?? 'shuffle';
   if (!$('practiceOrder').value) $('practiceOrder').value = 'shuffle';
   $('practiceOrder').onchange = () => { localStorage.setItem(ORDER, $('practiceOrder').value); choose(set, 'all'); };

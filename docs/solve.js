@@ -79,12 +79,21 @@ export class Session {
     this.turns = [];
     this.states = [this.own ? this.start : this.path.at(-1)];
     this.startedAt = now;
+    this.stoppedAt = null;
+    this.byHand = this.needsRelease; // started by hand, so stopped by hand too
     this.gyro = [];
   }
 
   /** The person let go of the timer. */
   release(now) {
     if (this.phase === 'ready' && this.needsRelease) this.begin(now);
+  }
+
+  /** The person hit the timer. If the cube isn't solved yet, its last turn may still be on the way: `finish` a moment later. */
+  stop(now) {
+    if (this.phase !== 'solving' || !this.byHand || this.stoppedAt !== null) return;
+    this.stoppedAt = now;
+    if (this.state === SOLVED) this.finish();
   }
 
   /** How the cube is held (a rotation), kept only when it moved noticeably so recordings stay small. */
@@ -108,7 +117,7 @@ export class Session {
     if (this.phase === 'solving') {
       this.turns.push(event);
       this.states.push(state);
-      if (state === SOLVED) this.finish();
+      if (state === SOLVED && (!this.byHand || this.stoppedAt !== null)) this.finish();
       return;
     }
     if (this.own) { this.inspectFrom = null; return; }
@@ -124,7 +133,7 @@ export class Session {
     this.trail = state === SOLVED ? [] : null;
     if (this.phase === 'idle') return;
     if (this.phase === 'solving') {
-      if (state === SOLVED && this.turns.length) this.finish();
+      if (state === SOLVED && this.turns.length && (!this.byHand || this.stoppedAt !== null)) this.finish();
       return;
     }
     this.phase = 'scramble';
@@ -146,21 +155,27 @@ export class Session {
   get fix() { return wayBack(this.off, this.scramble[this.step]); }
 
   finish() {
-    this.states[this.states.length - 1] = SOLVED; // a lost last turn is only seen in the snapshot
+    const solved = this.state === SOLVED, full = solved && this.turns.length > 0;
+    if (full) this.states[this.states.length - 1] = SOLVED; // a lost last turn is only seen in the snapshot
     // The cube's clock only covers the turns, so add the time from the start to the first one.
-    const lead = Math.max(0, Math.round(this.turns[0].timestamp - this.startedAt));
-    const times = this.timesOf(this.turns).map((t) => t + lead);
-    const split = breakdown(this.states, times);
+    const lead = this.turns.length ? Math.max(0, Math.round(this.turns[0].timestamp - this.startedAt)) : 0;
+    let times = this.turns.length ? this.timesOf(this.turns).map((t) => t + lead) : [];
+    const ms = this.byHand ? Math.round(this.stoppedAt - this.startedAt) : times.at(-1);
+    times = times.map((t) => Math.min(t, ms));
+    // An unsolved cube has no steps. The time it took to hit the timer belongs to the last one.
+    const split = full ? breakdown(this.states, times) : null;
+    if (split) split.ms[3] += ms - times.at(-1);
+    if (!solved) this.penalty = this.penalty || !this.oneTurnOff() ? 'DNF' : '+2';
     const solve = {
-      ms: times.at(-1),
+      ms,
       moves: simplify(this.turns.map((t) => t.move)).length,
-      steps: {
+      steps: split && {
         face: split.face,
         ms: split.ms,
         moves: split.ends.map((end, i) => simplify(this.turns.slice(i ? split.ends[i - 1] : 0, end).map((t) => t.move)).length),
       },
-      oll: split.oll,
-      pll: split.pll,
+      oll: split?.oll ?? null,
+      pll: split?.pll ?? null,
       // The full recording, so any statistic can be worked out later.
       turns: this.turns.map((t) => t.move).join(' '),
       at: times, // milliseconds after the timer started, one per turn
@@ -176,6 +191,11 @@ export class Session {
     }
     this.newScramble(this.own ? this.scramble : undefined);
     this.onSolve(solve);
+  }
+
+  /** Stopping one turn short costs 2 seconds in competitions, more is a DNF. */
+  oneTurnOff() {
+    return [...'URFDLB'].some((f) => ['', '2', "'"].some((n) => applyMove(this.state, f + n) === SOLVED));
   }
 
   /** Drops the current attempt without recording it. The scramble stays, so it can be tried again. */

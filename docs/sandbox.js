@@ -68,6 +68,14 @@ export function createSandbox({ onDelete }) {
 
   for (const id of ['sandboxName', 'sandboxPractice', 'sandboxPicture']) $(id).onclick = () => { if (current) practice(current); };
 
+  document.addEventListener('algorithms', ({ detail: changed }) => {
+    if (!current || !changed.has(`${current.set} ${current.name}`)) return;
+    const again = current;
+    current = null;
+    pick(again);
+    show();
+  });
+
   return {
     midway,
     /** `held` is how the cube was held just before the turn, if the gyro knows. */

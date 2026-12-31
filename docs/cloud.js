@@ -1,14 +1,16 @@
 // Signing in by email and keeping solves the same on every device, through Supabase. No page code in here.
 const STATE = 'cube-timer-cloud';
 const PAGE = 500, BATCH = 200;
+const ALGS = 0; // the row with your algorithms, next to the solves, which go by date
 
 export class Cloud {
   /**
    * `local()` lists everything on this device. `store({ upsert, remove })` saves what came from other devices, and
-   * must only finish once that is safe. `cubes` reads and writes the addresses known here, by cube name. `onChange()` runs when the sign-in or `problem` changes.
+   * must only finish once that is safe. `cubes` reads and writes the addresses known here, by cube name.
+   * `algs` reads, writes and merges the algorithms picked here. `onChange()` runs when the sign-in or `problem` changes.
    */
-  constructor({ url, key, local, store, cubes, onChange, storage = localStorage, lock = (work) => navigator.locks.request(STATE, work) }) {
-    Object.assign(this, { url, key, local, store, cubes, cubesShared: false, onChange, storage, lock, problem: '', running: null, again: false, ready: false });
+  constructor({ url, key, local, store, cubes, algs, onChange, storage = localStorage, lock = (work) => navigator.locks.request(STATE, work) }) {
+    Object.assign(this, { url, key, local, store, cubes, algs, cubesShared: false, onChange, storage, lock, problem: '', running: null, again: false, ready: false });
   }
 
   get on() { return Boolean(this.url && this.key); }
@@ -70,13 +72,15 @@ export class Cloud {
     return { access: access_token, refresh: refresh_token, until: Date.now() + (expires_in || 3600) * 1000, id: user.id, email: user.email };
   }
   begin(answer) {
+    const { owner } = this.state, other = owner && owner !== answer.user.id;
+    if (other) this.algs.write({}); // they belong to someone else
     this.edit((s) => {
       s.session = this.session(answer);
       delete s.asked;
       if (s.owner === s.session.id) return;
       // What is on this device goes up the first time only, never into a second person's account.
       s.first = !s.owner;
-      Object.assign(s, { owner: s.session.id, cursor: null, queue: {} });
+      Object.assign(s, { owner: s.session.id, cursor: null, queue: {}, algs: !other && Object.keys(this.algs.read()).length > 0 });
     });
     this.cubesShared = false;
     this.report('');
@@ -114,6 +118,13 @@ export class Cloud {
     this.sync();
   }
 
+  /** Call after an algorithm was picked here. */
+  algsChanged() {
+    if (!this.on || !this.state.owner) return;
+    this.edit((s) => { s.algs = true; });
+    this.sync();
+  }
+
   report(problem) {
     this.problem = problem;
     this.onChange();
@@ -147,6 +158,10 @@ export class Cloud {
     if (!this.cubesShared && mine()) await this.shareCubes(token, mine).catch((err) => console.error('Could not sync cube addresses', err));
   }
 
+  upload(token, rows) {
+    return this.call('/rest/v1/solves?on_conflict=user_id,date', { method: 'POST', token, body: rows, headers: { prefer: 'resolution=merge-duplicates,return=minimal' } });
+  }
+
   /** Cube addresses live with the account itself. The ones here win, since they connected most recently. */
   async shareCubes(token, mine) {
     this.cubesShared = true;
@@ -176,7 +191,13 @@ export class Cloud {
       if (rows.length) {
         const { queue } = this.state, here = new Map(this.local().map((r) => [r.date, r]));
         for (const r of rows) seen.add(r.date);
-        const news = rows.filter((r) => !queue[r.date]); // what changed here since then wins
+        const picked = rows.find((r) => r.date === ALGS)?.data?.algs;
+        if (picked) {
+          const merged = this.algs.merge(picked);
+          if (!same(merged, this.algs.read())) this.algs.write(merged);
+          if (!same(merged, picked)) this.edit((s) => { s.algs = true; });
+        }
+        const news = rows.filter((r) => r.date !== ALGS && !queue[r.date]); // what changed here since then wins
         const upsert = news.filter((r) => !r.deleted && r.data && !same(r.data, here.get(r.date))).map((r) => ({ ...r.data, date: r.date }));
         const remove = news.filter((r) => r.deleted && here.has(r.date)).map((r) => r.date);
         if (upsert.length || remove.length) await this.store({ upsert, remove });
@@ -189,6 +210,12 @@ export class Cloud {
   }
 
   async push(token, mine) {
+    if (this.state.algs) {
+      const algs = this.algs.read();
+      await this.upload(token, [{ user_id: this.state.owner, date: ALGS, data: { algs }, deleted: false }]);
+      if (!mine()) return;
+      if (same(algs, this.algs.read())) this.edit((s) => { s.algs = false; });
+    }
     const { queue, owner } = this.state, here = new Map(this.local().map((r) => [r.date, r]));
     // Another tab may have queued a solve this one doesn't know yet. That tab will send it.
     const rows = Object.entries(queue).map(([d, what]) => [Number(d), what]).filter(([d, what]) => what === 'del' || here.has(d))
@@ -196,7 +223,7 @@ export class Cloud {
     for (let i = 0; i < rows.length; i += BATCH) {
       if (!mine()) return;
       const part = rows.slice(i, i + BATCH);
-      await this.call('/rest/v1/solves?on_conflict=user_id,date', { method: 'POST', token, body: part, headers: { prefer: 'resolution=merge-duplicates,return=minimal' } });
+      await this.upload(token, part);
       const now = new Map(this.local().map((r) => [r.date, r]));
       this.edit((s) => {
         // Unless it changed again in the meantime.

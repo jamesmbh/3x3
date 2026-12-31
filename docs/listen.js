@@ -22,6 +22,8 @@ function tidy(turns) {
 const quarters = (alg) => toFaceTurns(alg).flatMap((m) => (m[1] === '2' ? [m[0], m[0]] : [m]));
 
 const known = new Map();
+/** Beginnings of algorithms that already contain a whole other one, like OLL 2 from the end of its OLL 45 on. */
+const openings = new Set();
 /** Learns all algorithms in the library, held every way, with and without the turns that only line up the top layer. */
 const lessons = (function* () {
   for (const set of ['OLL', 'PLL']) for (const c of LIBRARY[set]) for (const alg of [c.alg, ...ALTERNATIVES[set][c.name]]) {
@@ -32,6 +34,14 @@ const lessons = (function* () {
         for (const hold of HOLDS) known.set(tidy(turns.map((m) => hold[m[0]] + m.slice(1))), `${set} ${c.name}`);
       }
     }
+    yield;
+  }
+  for (const set of ['OLL', 'PLL']) for (const c of LIBRARY[set]) for (const alg of [c.alg, ...ALTERNATIVES[set][c.name]]) {
+    const all = quarters(alg), whole = `${set} ${c.name}`;
+    const holds = (end) => all.slice(0, end).some((_, i) => (known.get(tidy(all.slice(i, end))) ?? whole) !== whole);
+    let from = 1;
+    while (from < all.length && !holds(from)) from++;
+    for (let end = from; end < all.length; end++) for (const hold of HOLDS) openings.add(tidy(all.slice(0, end).map((m) => hold[m[0]] + m.slice(1))));
     yield;
   }
 })();
@@ -67,6 +77,15 @@ export class Listener {
     if (end > 300) this.finish();
   }
 
+  /** Is there a whole algorithm from the library waiting? */
+  get listed() { return this.hits.some((h) => h.listed); }
+  /** Is there one, and can't it be the beginning of a longer one? Then there is no need to wait for a pause. */
+  get sure() {
+    if (!this.listed) return false;
+    const latest = this.turns.slice(-45).map((t) => t.move);
+    return !latest.some((_, i) => openings.has(tidy(latest.slice(i))));
+  }
+
   /** The latest `n` turns were recorded some other way. */
   taken(n) {
     const from = this.turns.length - n;
@@ -76,7 +95,7 @@ export class Listener {
   }
 
   /**
-   * Turning has paused: works out which algorithms those were. Some contain others, like OLL 2, which is OLL 45 and
+   * Turning has paused, or `sure`: works out which algorithms those were. Some contain others, like OLL 2, which is OLL 45 and
    * then OLL 44. So it picks the ones that explain the most turns, with as few algorithms as possible.
    */
   finish() {

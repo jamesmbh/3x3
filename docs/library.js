@@ -1,6 +1,7 @@
 // The Algorithms page.
 import { LIBRARY, pieceAt } from './cases.js';
 import { ALTERNATIVES } from './alternatives.js';
+import { pick } from './choices.js';
 import { Follower } from './follow.js';
 
 const $ = (id) => document.getElementById(id);
@@ -58,17 +59,22 @@ function write(el, alg, done) {
   el.replaceChildren(...alg.split(' ').flatMap((m, i) => [Object.assign(document.createElement('span'), { textContent: m, className: i < done ? 'got' : '' }), ' ']));
 }
 /**
- * The algorithm as a button that opens and closes a list of other ones for the same case. Its `paint(follower)` turns
- * the moves you have done green. With the list closed, the button shows whichever one you are doing.
+ * Fills `dd` with the algorithm, as a button that opens and closes a list of other ones for the same case. Pressing one
+ * of those makes it yours. `dd.paint(follower)` turns the moves you have done green. With the list closed, the button shows whichever one you are doing.
  */
-export function algorithm(set, c) {
-  const dd = document.createElement('dd'), button = document.createElement('button'), more = document.createElement('div');
+export function algorithm(set, c, dd = document.createElement('dd')) {
+  const button = document.createElement('button'), more = document.createElement('div');
   dd.className = 'algorithm';
   button.setAttribute('aria-expanded', 'false');
   more.hidden = true;
   const list = document.createElement('ul'), others = ALTERNATIVES[set][c.name];
-  const items = others.map((alg) => [document.createElement('li'), alg]);
-  list.append(...items.map(([li]) => li));
+  const items = others.map((alg) => {
+    const li = document.createElement('li'), use = document.createElement('button');
+    use.onclick = () => pick(set, c.name, alg);
+    li.append(use);
+    list.append(li);
+    return [use, alg];
+  });
   more.append(list);
   let doing = null;
   dd.paint = (follower) => {
@@ -79,7 +85,7 @@ export function algorithm(set, c) {
   };
   dd.paint(null);
   button.onclick = () => { more.hidden = !more.hidden; button.setAttribute('aria-expanded', !more.hidden); dd.paint(doing); };
-  dd.append(button, more);
+  dd.replaceChildren(button, more);
   return dd;
 }
 
@@ -113,6 +119,13 @@ export function followClear() {
   for (const follower of followers.values()) follower.clear();
   paint();
 }
+
+document.addEventListener('algorithms', ({ detail: changed }) => {
+  for (const { key, set, c, dd } of cards) if (changed.has(key)) algorithm(set, c, dd);
+  for (const key of changed) followers.delete(key);
+  paint();
+  prepare();
+});
 
 function show() {
   for (const b of document.querySelectorAll('[data-set]')) b.setAttribute('aria-pressed', b.dataset.set === current);
