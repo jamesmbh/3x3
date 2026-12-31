@@ -198,7 +198,7 @@ function showAccount() {
   $('account').hidden = !cloud.on;
   $('account').textContent = email ? 'Sign out' : 'Sign in';
   $('storageNote').textContent = email
-    ? `${SAVED} ${!problem ? `Synced with ${email}.` : problem === 'offline' ? 'Not synced: no connection. It will try again.' : `Not synced: ${problem}.`}`
+    ? (!problem ? `Saved to your account, ${email}.` : problem === 'offline' ? 'No connection. New solves will be saved to your account when you’re back online.' : `Not saved to your account: ${problem}.`)
     : problem ? `${SAVED} ${problem}.` : WEBSITE ? `${SAVED} Clearing its data erases them, so download a backup now and then.` : SAVED;
 }
 $('account').onclick = () => {
