@@ -9,10 +9,39 @@
   :root { color-scheme: light dark; --bg: light-dark(#f4f5f2, #171a19); --ink: light-dark(#1c211f, #e9ece9);
     --dim: light-dark(#5b645f, #9aa49f); --line: light-dark(#d5dad6, #333a37); --accent: light-dark(#0b6b50, #58c9a2); }
   * { box-sizing: border-box; }
+  html { scrollbar-gutter: stable; } /* pages with and without a scrollbar line up */
   body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
   main { max-width: 1000px; margin: 0 auto; padding: 28px 24px; }
   header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-  h1 { font-size: 20px; font-weight: 600; margin: 0 auto 0 0; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 12px 0 0; }
+  nav { display: flex; gap: 18px; margin-right: auto; }
+  nav a { color: var(--dim); text-decoration: none; padding: 6px 0; border-bottom: 2px solid transparent; }
+  nav a[aria-current] { color: var(--ink); border-color: var(--accent); }
+  .set[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  /* Shared by every page: spacing, small notes, and a case with its algorithm and setup. */
+  .view { margin-top: 10px; } .view section { margin-top: 24px; }
+  .note { margin: 8px 0; font-size: 14px; color: var(--dim); } .note:empty { display: none; }
+  .card { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 18px; align-items: start; padding: 14px 0; }
+  .card h3 { margin: 0 0 2px; font-size: 16px; }
+  .card dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: baseline; }
+  .card .algorithm { min-height: 27px; font-size: 18px; font-weight: 600; }
+  .card .done { color: var(--dim); } .card .got { color: var(--accent); }
+  .card .next { margin: 0 -3px; padding: 0 3px; border-radius: 4px; background: var(--accent); color: var(--bg); }
+  #algSearch { width: 250px; margin-left: auto; }
+  #algList { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 0 36px; }
+  #algList .card { border-top: 1px solid var(--line); }
+  #algList .small { margin-top: 6px; }
+  #practiceView select { width: 200px; max-width: 100%; background: var(--bg); }
+  #practiceView select:not([hidden], select:not([hidden]) ~ select) { margin-left: auto; }
+  #practiceReps { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; max-width: 440px; margin: 10px 0 0; padding: 0; font-variant-numeric: tabular-nums; }
+  #practiceReps li:first-child { color: var(--accent); font-weight: 600; }
+  #practiceTable { max-width: 560px; }
+  .algorithm button { display: block; font: inherit; text-align: left; padding: 0; border: 0; border-radius: 3px; background: none; color: inherit; cursor: pointer; }
+  .algorithm button::after { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 0 4px 10px; border: solid var(--dim); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .algorithm button[aria-expanded=true]::after { margin-bottom: 0; transform: rotate(225deg); }
+  .algorithm button:hover { color: var(--accent); }
+  .algorithm ul { list-style: none; margin: 4px 0 2px; padding: 0; }
+  #algList .algorithm li { display: block; padding: 5px 0; border: 0; line-height: 1.3; font-size: 16px; font-weight: 400; }
   button { font: inherit; font-weight: 600; padding: 8px 18px; border-radius: 6px; border: 1px solid var(--line); background: none; color: inherit; cursor: pointer; }
   button.main { background: var(--accent); border-color: var(--accent); color: var(--bg); }
   button:disabled { opacity: .5; cursor: default; }
@@ -20,33 +49,63 @@
   #status { margin: 14px 0 0; min-height: 24px; color: var(--dim); }
   #status[data-kind=ok] { color: var(--accent); }
   #status[data-kind=error] { color: light-dark(#a82a1c, #ff9b8c); }
-  #scramble { min-height: 35px; display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 20px 0 8px; font-size: 26px; font-weight: 600; line-height: 1.35; }
-  #scramble span { min-width: 2ch; padding: 0 6px; border-radius: 5px; text-align: center; }
-  #scramble .done { color: var(--dim); font-weight: 400; opacity: .7; }
-  #scramble .next { background: var(--accent); color: var(--bg); }
+  .moves { min-height: 35px; display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 20px 0 8px; font-size: 26px; font-weight: 600; line-height: 1.35; }
+  .moves span { min-width: 2ch; padding: 0 6px; border-radius: 5px; text-align: center; }
+  .moves .done { color: var(--dim); font-weight: 400; opacity: .7; }
+  .moves .next { background: var(--accent); color: var(--bg); }
   .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; min-height: 42px; }
-  #hint { margin: 0 auto 0 0; }
-  #hint[data-kind=ok] { color: var(--accent); font-weight: 600; }
-  #hint[data-kind=error] { color: light-dark(#a82a1c, #ff9b8c); font-weight: 600; }
+  .hint { margin: 0 auto 0 0; }
+  .hint[data-kind=ok] { color: var(--accent); font-weight: 600; }
+  .hint[data-kind=error] { color: light-dark(#a82a1c, #ff9b8c); font-weight: 600; }
   .live { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: center; }
-  #time { font-size: clamp(72px, 13vw, 128px); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  #time[data-phase=ready] { color: var(--accent); }
-  #time[data-phase=hurry] { color: light-dark(#9a6200, #f2b84b); }
-  #time[data-phase=late] { color: light-dark(#a82a1c, #ff9b8c); }
+  .time { font-size: clamp(72px, 13vw, 128px); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .time[data-phase=ready], .time[data-phase=armed] { color: var(--accent); }
+  .time[data-phase=hold] { color: light-dark(#a82a1c, #ff9b8c); }
+  #time { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  .time[data-phase=hurry] { color: light-dark(#9a6200, #f2b84b); }
+  .time[data-phase=late] { color: light-dark(#a82a1c, #ff9b8c); }
+  /* Switches and buttons keep their places; the scramble and instructions come and go below them. */
+  .switches { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-right: auto; }
+  #timerView > .bar > button { width: 172px; padding-inline: 8px; }
+  #scramble.oneline { flex-wrap: nowrap; gap: .23em; align-items: center; white-space: nowrap; }
+  #scramble.oneline span { flex: none; padding: 0 .23em; } #scramble.oneline .done { font-weight: 600; }
+  #timerView .moves { margin-top: 12px; }
+  /* A scramble of your own has no moves until your first turn, so close up the space. */
+  #timerView.resting #scramble { display: none; }
+  .check:has(:disabled) { opacity: .5; }
   .check { display: flex; gap: 8px; align-items: center; color: var(--dim); cursor: pointer; }
-  .check input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
+  .check input { appearance: none; flex: none; width: 40px; height: 22px; margin: 0; padding: 0; border: 0; border-radius: 11px; background: light-dark(#8b958f, #56605b); position: relative; cursor: pointer; transition: background .15s; }
+  .check input::before { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .check input:checked { background: var(--accent); }
+  .check input:checked::before { transform: translateX(18px); background: var(--bg); }
+  @media (prefers-reduced-motion: reduce) { .check input, .check input::before { transition: none; } }
+  @media (forced-colors: active) { .check input { border: 1px solid; } .check input::before { background: CanvasText; } .check input:checked { background: Highlight; } }
   .stats { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-top: 16px; }
   .stats dd { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
   :root { --step0: light-dark(#257de0, #338ced); --step1: light-dark(#f47230, #e76624); --step2: light-dark(#00b894, #00a888); --step3: light-dark(#f2a600, #d28e05); }
   .step0 { background: var(--step0); } .step1 { background: var(--step1); } .step2 { background: var(--step2); } .step3 { background: var(--step3); }
-  #breakdown { margin-top: 22px; max-width: 440px; }
-  #bar { display: flex; gap: 2px; height: 14px; margin: 6px 0 8px; border-radius: 4px; overflow: hidden; }
-  #bar div { flex: 1 1 0; min-width: 2px; }
-  #breakdown table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  #breakdown th, #breakdown td { padding: 2px 0; text-align: right; font-weight: 400; }
-  #breakdown th:first-child { text-align: left; } #breakdown thead { color: var(--dim); font-size: 14px; }
-  #breakdown th i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; }
+  #breakdown { margin-top: 16px; max-width: 440px; }
   h2 { font-size: 18px; margin: 0 auto 0 0; }
+  .legend { display: flex; gap: 20px; margin: 6px 0; font-size: 14px; color: var(--dim); }
+  .legend span { display: flex; align-items: center; gap: 7px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); } .line { width: 18px; height: 2px; background: var(--step0); }
+  .plot { position: relative; }
+  #chart { display: block; width: 100%; height: 280px; touch-action: pan-y; }
+  #chart text { fill: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
+  #chart .grid { stroke: var(--line); } #chart .cursor { stroke: var(--dim); }
+  #chart .single { fill: var(--dim); opacity: .6; }
+  #chart .average { fill: none; stroke: var(--step0); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  #tip { position: absolute; top: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-size: 14px; pointer-events: none; white-space: nowrap; }
+  #tip strong { font-size: 16px; }
+  .split { display: flex; gap: 2px; height: 14px; margin: 8px 0; border-radius: 4px; overflow: hidden; } .split div { flex: 1 1 0; min-width: 2px; }
+  #splits { max-width: 560px; }
+  .numbers { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .numbers th, .numbers td { padding: 3px 0 3px 10px; text-align: right; font-weight: 400; }
+  .numbers th:first-child { text-align: left; padding-left: 0; } .numbers thead { color: var(--dim); font-size: 14px; }
+  .numbers th i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 44px; }
+  .case { display: flex; align-items: center; gap: 10px; padding: 2px 0; border: 0; font-weight: 400; text-align: left; } .case:hover { text-decoration: underline; }
+  .case svg { width: 38px; height: 38px; flex: none; }
   #list { list-style: none; margin: 0; padding: 0; }
   #list li { display: grid; grid-template-columns: 3ch 7ch minmax(0, 1fr) auto auto auto; gap: 0 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
   #list .n { align-self: start; } #list .t { font-size: 18px; font-variant-numeric: tabular-nums; }
@@ -54,53 +113,54 @@
   #list .n, #list .t, #list .m, #list button { grid-row: 1; }
   #list .p { grid-row: 3; grid-column: 2 / -1; font-size: 14px; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
   #saveError { color: light-dark(#a82a1c, #ff9b8c); }
-  #storageNote, #backupNote { margin: 0 0 8px; font-size: 14px; } #backupNote:empty { display: none; }
   .small { padding: 2px 10px; font-size: 14px; font-weight: 400; }
   .small[aria-pressed=true] { background: var(--accent); color: var(--bg); border-color: var(--accent); }
   [hidden] { display: none !important; }
-  #stage { height: 390px; display: grid; place-items: center; perspective: 1100px; overflow: hidden; position: relative; cursor: grab; touch-action: none; user-select: none; }
+  .live { position: relative; }
+  /* Instructions and the case button sit in the empty corner above the cube, so they never push anything. */
+  .over { position: absolute; top: 0; left: 0; z-index: 1; width: calc(50% - 20px); pointer-events: none; }
+  #findCase { pointer-events: auto; margin-top: 6px; }
+  #stage { height: 390px; overflow: hidden; position: relative; cursor: grab; touch-action: none; user-select: none; }
   #stage:active { cursor: grabbing; }
   #stage:focus-visible { outline-offset: -3px; }
   #stage small { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; color: var(--dim); font-size: 14px; }
-  #cube { width: 210px; height: 210px; position: relative; transform-style: preserve-3d; }
-  .face { position: absolute; inset: 0; background: #111; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 5px; padding: 5px; border-radius: 8px; backface-visibility: hidden; }
-  .face i { border-radius: 6px; }
-  .U { transform: rotateX(90deg) translateZ(105px); } .D { transform: rotateX(-90deg) translateZ(105px); }
-  .F { transform: translateZ(105px); } .B { transform: rotateY(180deg) translateZ(105px); }
-  .R { transform: rotateY(90deg) translateZ(105px); } .L { transform: rotateY(-90deg) translateZ(105px); }
-  [data-c=U] { background: #f7f7f4; } [data-c=R] { background: #d42a2a; } [data-c=F] { background: #18a34a; }
-  [data-c=D] { background: #f6d21f; } [data-c=L] { background: #f57c14; } [data-c=B] { background: #1f5fd0; }
+  #cube { position: absolute; inset: 0; width: 100%; height: 100%; }
   .dim { color: var(--dim); }
   dl { margin: 0; }
-  .info { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 14px 24px; margin: 28px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
   dt { color: var(--dim); font-size: 14px; } dd { margin: 0; overflow-wrap: anywhere; }
   dialog { max-width: 440px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: inherit; padding: 24px; }
   dialog::backdrop { background: #0008; }
   dialog h2 { margin: 0 0 8px; font-size: 18px; } dialog p { margin: 0 0 14px; }
-  input { font: inherit; width: 100%; padding: 8px 10px; border: 1px solid var(--dim); border-radius: 6px; background: none; color: inherit; }
-  #macError { min-height: 24px; margin: 6px 0; color: light-dark(#a82a1c, #ff9b8c); }
+  input, select { font: inherit; width: 100%; height: 42px; padding: 8px 10px; border: 1px solid var(--dim); border-radius: 6px; background: none; color: inherit; }
+  #macError, .formError { min-height: 24px; margin: 6px 0; color: light-dark(#a82a1c, #ff9b8c); }
   .row { display: flex; gap: 10px; justify-content: flex-end; }
-  @media (max-width: 700px) { #list .m { grid-row: 2; grid-column: 2 / -1; font-size: 14px; } #list .s { grid-row: 3; } #list .p { grid-row: 4; } .live { grid-template-columns: minmax(0, 1fr); gap: 8px; } #stage { height: 350px; } }
+  @media (max-width: 700px) { #list .m { grid-row: 2; grid-column: 2 / -1; font-size: 14px; } #list .s { grid-row: 3; } #list .p { grid-row: 4; } .live { grid-template-columns: minmax(0, 1fr); gap: 8px; } #practiceView .bar select { flex: 1 1 40%; min-width: 0; } #stage { height: 350px; } .over { position: static; width: auto; min-height: 24px; } #findCase { position: absolute; top: 48px; left: 0; } }
 </style>
 <main>
   <header>
     <h1>Cube timer</h1>
-    <button id="recenter" title="Show white on top, green in front">Recenter view</button>
+    <nav aria-label="Pages"><a id="toTimer" href="#timer">Timer</a><a id="toStats" href="#stats">Stats</a><a id="toAlgs" href="#algorithms">Algorithms</a><a id="toPractice" href="#practice">Practice</a></nav>
+    <button id="resetCube" title="Use this when the cube in your hands is solved, with yellow on top and orange in front">Reset cube</button>
+    <button id="recenter" title="Show yellow on top, orange in front">Recenter view</button>
+    <span id="battery" class="dim" title="Your cube’s battery" hidden></span>
     <button id="connect" class="main">Connect cube</button>
   </header>
   <p id="status" role="status"></p>
-  <div id="scramble" aria-label="Scramble"></div>
+  <p id="saveError" role="alert" hidden></p>
+  <div id="timerView" class="view">
   <div class="bar">
-    <p id="hint"></p>
-    <button id="markSolved" hidden title="Use this if the cube in your hands is solved but the one on screen isn’t">It’s already solved</button>
-    <label class="check"><input type="checkbox" id="useInspection"> 15-second inspection</label>
+    <div class="switches"><label class="check" title="The cube on screen follows how you hold yours"><input type="checkbox" role="switch" id="useGyro"> Gyro</label><label class="check" title="15 seconds to look at the cube before each solve"><input type="checkbox" role="switch" id="useInspection"> Inspection</label><label class="check" title="Hold until it turns green, then let go to start"><input type="checkbox" role="switch" id="useHold"> <span id="holdLabel">Hold Space</span></label><label class="check"><input type="checkbox" role="switch" id="useOwn"> Scramble it myself</label></div>
+    <button id="startScramble" class="main" hidden>Start scramble</button>
     <button id="inspect" class="main" hidden>Start inspection</button>
+    <button id="doneMixing" class="main" hidden>Done scrambling</button>
     <button id="newScramble">New scramble</button>
   </div>
-  <div class="live">
-    <div id="stage" tabindex="0" role="group" aria-label="3D cube. Drag or use the arrow keys to rotate it."><div id="cube"></div><small>Drag to line it up with your cube</small></div>
+  <div id="scramble" class="moves" aria-label="Scramble"></div>
+  <div id="timerLive" class="live">
+    <div class="over"><p id="hint" class="hint"></p><button id="findCase" class="main" hidden></button></div>
+    <div id="stage" tabindex="0" role="group" aria-label="3D cube. Drag or use the arrow keys to rotate it."><canvas id="cube"></canvas><small>Drag to line it up with your cube</small></div>
     <div>
-      <div id="time" role="timer" aria-live="off">0.00</div>
+      <div id="time" class="time" role="timer" aria-live="off">0.00</div>
       <dl class="stats">
         <div><dt>Best</dt><dd id="best">–</dd></div>
         <div><dt>Average of 5</dt><dd id="ao5">–</dd></div>
@@ -108,9 +168,9 @@
         <div><dt>Solves</dt><dd id="total">0</dd></div>
       </dl>
       <div id="breakdown" hidden>
-        <div id="crossColor" class="dim"></div>
-        <div id="bar" aria-hidden="true"></div>
-        <table>
+        <div id="crossColor" class="note"></div>
+        <div id="bar" class="split" aria-hidden="true"></div>
+        <table class="numbers">
           <thead><tr><th scope="col">Step</th><th scope="col">Time</th><th scope="col">Share</th><th scope="col">Moves</th></tr></thead>
           <tbody id="steps"></tbody>
         </table>
@@ -119,32 +179,112 @@
   </div>
   <section>
     <div class="bar"><h2>Solve history</h2><button id="undoDelete" class="small" hidden>Undo delete</button>
+      <button id="account" class="small" hidden>Sign in</button>
       <button id="restore" class="small">Restore backup</button><button id="download" class="small">Download backup</button>
       <input type="file" id="restoreFile" accept=".json,application/json" hidden></div>
-    <p id="storageNote" class="dim"></p>
-    <p id="backupNote" role="status"></p>
-    <p id="saveError" role="alert" hidden></p>
-    <p id="empty" class="dim">Your solves will show up here.</p>
+    <p id="storageNote" class="note"></p>
+    <p id="backupNote" class="note" role="status"></p>
+    <p id="empty" class="note">Your solves will show up here.</p>
     <ol id="list"></ol>
-    <p id="older" class="dim" hidden>Showing your latest 100 solves. Older ones are still saved.</p>
+    <p id="older" class="note" hidden>Showing your latest 100 solves. Older ones are still saved.</p>
   </section>
-  <dl class="info">
-    <div><dt>Cube</dt><dd id="name">–</dd></div>
-    <div><dt>Bluetooth address</dt><dd id="address">–</dd></div>
-    <div><dt>Model</dt><dd id="model">–</dd></div>
-    <div><dt>Battery</dt><dd id="battery">–</dd></div>
-    <div><dt>Gyroscope</dt><dd id="gyro">–</dd></div>
-    <div><dt>On-screen state</dt><dd id="sync">–</dd></div>
-  </dl>
+  </div>
+  <div id="practiceView" class="view" hidden>
+    <div class="bar">
+      <button class="set" data-practice="OLL">OLL</button><button class="set" data-practice="PLL">PLL</button>
+      <select id="practiceOrder" aria-label="Order"><option value="shuffle">Shuffled</option><option value="name">By name</option><option value="slow">Slowest to fastest</option><option value="fast">Fastest to slowest</option></select>
+      <select id="practiceCase" aria-label="Which cases to practice"></select>
+    </div>
+    <div class="card">
+      <div id="practicePicture"></div>
+      <div>
+        <h3 id="practiceName"></h3>
+        <dl><dt>Algorithm</dt><dd id="practiceAlg" class="algorithm"></dd><dt>Setup</dt><dd id="practiceSetup"></dd></dl>
+      </div>
+    </div>
+    <div class="bar">
+      <div class="switches"><label class="check"><input type="checkbox" role="switch" id="showAlg"> Show algorithm</label><label class="check" id="setupSwitch" hidden><input type="checkbox" role="switch" id="useSetup"> Do the setup each time</label></div>
+      <button id="practiceSkip">Skip case</button>
+    </div>
+    <div id="practiceLive" class="live">
+      <div class="over"><p id="practiceHint" class="hint" role="status"></p></div>
+      <div>
+        <div id="practiceTime" class="time" role="timer" aria-live="off">0.00</div>
+        <div id="practiceLast" class="note"></div>
+        <ol id="practiceReps" aria-label="Latest times, newest first"></ol>
+      </div>
+    </div>
+    <section>
+      <div class="bar"><h2>Practice times</h2><button id="practiceDelete" class="small" hidden>Delete last run</button><button id="practiceMore" class="small" hidden></button></div>
+      <p id="practiceEmpty" class="note">Your average for each case will show up here.</p>
+      <table id="practiceTable" class="numbers"><thead><tr><th scope="col">Case</th><th scope="col">Average of last 5</th><th scope="col">Best</th><th scope="col">Runs</th></tr></thead><tbody id="practiceRows"></tbody></table>
+    </section>
+  </div>
+  <div id="statsView" class="view" hidden>
+    <p id="statsEmpty" class="note">No solves yet. Do a few on the Timer page and your stats will show up here.</p>
+    <div id="statsBody">
+      <div class="bar" role="group" aria-label="Which solves to count">
+        <button class="set" data-range="0">All solves</button><button class="set" data-range="12">Last 12</button><button class="set" data-range="50">Last 50</button><button class="set" data-range="100">Last 100</button>
+      </div>
+      <dl id="tiles" class="stats"></dl>
+      <section>
+        <h2>Progress</h2>
+        <p class="legend"><span><i class="dot"></i>Solve</span><span><i class="line"></i>Average of 5</span></p>
+        <div class="plot"><svg id="chart" tabindex="0" role="img" aria-label="Time of each solve and the running average of 5. Use the left and right arrow keys to read values."></svg><div id="tip" role="status" hidden></div></div>
+        <p id="chartNote" class="note"></p>
+      </section>
+      <section>
+        <h2>Average split</h2>
+        <p id="splitsEmpty" class="note">Your next solve will add its cross, F2L, OLL and PLL times here.</p>
+        <div id="splits">
+          <div id="splitBar" class="split" aria-hidden="true"></div>
+          <table class="numbers"><thead><tr><th scope="col">Step</th><th scope="col">Time</th><th scope="col">Share</th><th scope="col">Moves</th></tr></thead><tbody id="splitRows"></tbody></table>
+          <p id="splitsNote" class="note"></p>
+        </div>
+      </section>
+      <div class="pair">
+      <section>
+        <div class="bar"><h2>OLL cases</h2><button id="ollMore" class="small" hidden></button></div>
+        <p id="ollEmpty" class="note">Cases show up here after a solve that needs one.</p>
+        <table id="ollTable" class="numbers"><thead><tr><th scope="col">Case</th><th scope="col">Average</th><th scope="col" title="Time before your first turn">Pause</th><th scope="col">Turning</th><th scope="col">Seen</th></tr></thead><tbody id="ollRows"></tbody></table>
+      </section>
+      <section>
+        <div class="bar"><h2>PLL cases</h2><button id="pllMore" class="small" hidden></button></div>
+        <p id="pllEmpty" class="note">Cases show up here after a solve that needs one.</p>
+        <table id="pllTable" class="numbers"><thead><tr><th scope="col">Case</th><th scope="col">Average</th><th scope="col" title="Time before your first turn">Pause</th><th scope="col">Turning</th><th scope="col">Seen</th></tr></thead><tbody id="pllRows"></tbody></table>
+      </section>
+      </div>
+    </div>
+  </div>
+  <div id="algView" class="view" hidden>
+    <div class="bar">
+      <button class="set" data-set="OLL">OLL</button><button class="set" data-set="PLL">PLL</button><button class="set" data-set="F2L">F2L</button>
+      <input id="algSearch" type="search" aria-label="Find a case" placeholder="Find a case, like 21 or T">
+    </div>
+    <p id="algCount" class="note" role="status"></p>
+    <ul id="algList"></ul>
+  </div>
 </main>
 <dialog id="macDialog">
   <form id="macForm">
     <h2>Enter the cube’s Bluetooth address</h2>
     <p>Browsers don’t share the address of <b id="macName"></b>, and the cube can’t connect without it. You only need to do this once on this device.</p>
-    <p>If it has connected on another device, copy the <b>Bluetooth address</b> from the bottom of this page there. Otherwise, open a new tab, go to <code>chrome://bluetooth-internals/#devices</code>, start a scan and find your cube by name.</p>
+    <p>Open a new tab, go to <code>chrome://bluetooth-internals/#devices</code>, start a scan and find your cube by name.</p>
     <label>Address <input id="mac" placeholder="0C:3D:5E:12:34:56" autocomplete="off" spellcheck="false"></label>
     <p id="macError" role="alert"></p>
     <div class="row"><button type="button" id="macCancel">Cancel</button><button class="main">Connect</button></div>
+  </form>
+</dialog>
+<dialog id="signDialog">
+  <form id="signForm">
+    <h2>Sign in</h2>
+    <label id="signEmailRow">Email <input id="signEmail" type="email" autocomplete="email" required></label>
+    <div id="signSent" hidden>
+      <p>Check <b id="signTo"></b>. Open the link in this browser, or enter the code.</p>
+      <label>Code <input id="signCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>
+    </div>
+    <p id="signError" class="formError" role="alert"></p>
+    <div class="row"><button type="button" id="signCancel">Cancel</button><button id="signGo" class="main">Send email</button></div>
   </form>
 </dialog>
 <script type="module" src="app.js"></script>

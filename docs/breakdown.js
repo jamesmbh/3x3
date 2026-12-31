@@ -1,5 +1,6 @@
 // Splits a solve into the CFOP steps: cross, first two layers, last-layer colours (OLL), last-layer positions (PLL).
 import { SOLVED, stickers, dot } from './cube.js';
+import { nameCases } from './cases.js';
 
 export const STEPS = ['Cross', 'F2L', 'OLL', 'PLL'];
 
@@ -44,5 +45,6 @@ export function breakdown(states, times) {
     face,
     ms: ends.map((end, i) => Math.max(0, at(end) - (i ? at(ends[i - 1]) : 0))),
     ends,
+    ...nameCases(face, states[ends[1]], states[ends[2]]),
   };
 }

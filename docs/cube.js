@@ -18,7 +18,7 @@ const indexOf = new Map(stickers.map((s, i) => [key(s), i]));
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 // Quarter turn clockwise, seen from outside along the axis.
-const turn = (v, axis) => {
+export const turn = (v, axis) => {
   const c = cross(v, axis), d = dot(v, axis);
   return [0, 1, 2].map((i) => c[i] + axis[i] * d);
 };
@@ -70,15 +70,4 @@ export class Smoother {
     this.shown = mix(this.shown, this.middle, t);
     return this.shown;
   }
-}
-
-// CSS has y pointing down, so mirror the rotation before writing the matrix.
-export function toCss({ x, y, z, w }) {
-  const n = Math.hypot(x, y, z, w) || 1;
-  x = -x / n; y /= n; z = -z / n; w /= n;
-  return `matrix3d(${[
-    1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 0,
-    2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 0,
-    2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y), 0,
-    0, 0, 0, 1].map((v) => v.toFixed(5)).join()})`;
 }
