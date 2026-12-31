@@ -190,6 +190,7 @@ const cloud = new Cloud({
     setRecords(apply(list, pending));
     showHistory();
   },
+  cubes: { read: () => stored(MACS, {}), write: (all) => localStorage.setItem(MACS, JSON.stringify(all)) },
   onChange: showAccount,
 });
 const SAVED = WEBSITE ? 'Solves are kept in this browser, on this device.' : 'Solves are saved in a file on this laptop.';
@@ -761,12 +762,14 @@ async function refreshCubes(name) {
 }
 
 // Addresses that worked before, by cube name, so each device only asks once.
-const MACS = 'cube-timer-addresses';
+const MACS = 'cube-timer-addresses'; // also kept with the account, see cloud.js
 let triedSaved = null;
 function rememberMac(name, mac) {
   const all = stored(MACS, {});
+  const news = mac && all[name] !== mac;
   if (mac) all[name] = mac; else delete all[name];
   try { localStorage.setItem(MACS, JSON.stringify(all)); } catch (err) { console.error(err); }
+  if (news) cloud.cubesChanged();
 }
 
 async function findMac(device, isFallback) {

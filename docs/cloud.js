@@ -5,10 +5,10 @@ const PAGE = 500, BATCH = 200;
 export class Cloud {
   /**
    * `local()` lists everything on this device. `store({ upsert, remove })` saves what came from other devices, and
-   * must only finish once that is safe. `onChange()` runs when the sign-in or `problem` changes.
+   * must only finish once that is safe. `cubes` reads and writes the addresses known here, by cube name. `onChange()` runs when the sign-in or `problem` changes.
    */
-  constructor({ url, key, local, store, onChange, storage = localStorage, lock = (work) => navigator.locks.request(STATE, work) }) {
-    Object.assign(this, { url, key, local, store, onChange, storage, lock, problem: '', running: null, again: false, ready: false });
+  constructor({ url, key, local, store, cubes, onChange, storage = localStorage, lock = (work) => navigator.locks.request(STATE, work) }) {
+    Object.assign(this, { url, key, local, store, cubes, cubesShared: false, onChange, storage, lock, problem: '', running: null, again: false, ready: false });
   }
 
   get on() { return Boolean(this.url && this.key); }
@@ -78,6 +78,7 @@ export class Cloud {
       s.first = !s.owner;
       Object.assign(s, { owner: s.session.id, cursor: null, queue: {} });
     });
+    this.cubesShared = false;
     this.report('');
     return this.sync();
   }
@@ -142,6 +143,27 @@ export class Cloud {
     const mine = () => this.state.session?.id === owner; // signed out or switched along the way
     await this.pull(token, mine);
     await this.push(token, mine);
+    // Not worth calling the solves unsaved over.
+    if (!this.cubesShared && mine()) await this.shareCubes(token, mine).catch((err) => console.error('Could not sync cube addresses', err));
+  }
+
+  /** Cube addresses live with the account itself. The ones here win, since they connected most recently. */
+  async shareCubes(token, mine) {
+    this.cubesShared = true;
+    try {
+      const { user_metadata: about } = await this.call('/auth/v1/user', { token });
+      if (!mine()) return;
+      const theirs = about?.cubes ?? {}, here = this.cubes.read();
+      const good = Object.entries(theirs).filter(([, mac]) => /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac));
+      const all = { ...Object.fromEntries(good), ...here };
+      if (!same(all, here)) this.cubes.write(all);
+      if (!same(all, theirs)) await this.call('/auth/v1/user', { method: 'PUT', token, body: { data: { cubes: all } } });
+    } catch (err) { this.cubesShared = false; throw err; }
+  }
+  /** Call after an address was learned here. */
+  cubesChanged() {
+    this.cubesShared = false;
+    this.sync();
   }
 
   async pull(token, mine) {
