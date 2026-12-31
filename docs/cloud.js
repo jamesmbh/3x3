@@ -43,17 +43,25 @@ export class Cloud {
     await this.call(`/auth/v1/otp?redirect_to=${encodeURIComponent(page)}`, { method: 'POST', body: { email, create_user: true } });
     this.edit((s) => { s.asked = { email: email.toLowerCase(), at: Date.now() }; });
   }
-  async enter(email, code) {
-    this.begin(await this.call('/auth/v1/verify', { method: 'POST', body: { type: 'email', email, token: code } }));
+  /** Takes the code from the email, or its link pasted in without opening it. */
+  async enter(email, text) {
+    const link = /^https?:/i.test(text) && new URL(text).searchParams;
+    if (link && !link.get('token')) throw new Error('That isn’t the link from the email');
+    const answer = await this.call('/auth/v1/verify', { method: 'POST', body: link ? { type: link.get('type') ?? 'email', token_hash: link.get('token') } : { type: 'email', email, token: text } });
+    if (answer?.user?.email?.toLowerCase() !== email.toLowerCase()) throw new Error('That link is for a different email');
+    this.begin(answer);
   }
-  /** Finishes signing in after the link in the email was opened. `hash` is what the address ended with. */
-  async arrive(hash) {
+  /**
+   * Finishes signing in after the link in the email was opened. `hash` is what the address ended with.
+   * If it wasn't asked for here, `allow(email)` decides, so nobody can quietly sign you in to their account with a link.
+   */
+  async arrive(hash, allow) {
     const got = new URLSearchParams(hash.replace(/^#/, ''));
     if (got.get('error')) throw new Error(got.get('error_description') ?? 'That link didn’t work');
     const user = await this.call('/auth/v1/user', { token: got.get('access_token') });
-    // Only for whoever asked here, so nobody can sign you in to their account by sending you a link.
     const { asked } = this.state;
-    if (!asked || Date.now() - asked.at > 2 * 3600e3 || asked.email !== user.email?.toLowerCase()) throw new Error('Open the link in the browser you asked for it in');
+    const expected = asked && Date.now() - asked.at < 2 * 3600e3 && asked.email === user.email?.toLowerCase();
+    if (!expected && !allow(user.email)) return;
     this.begin({ access_token: got.get('access_token'), refresh_token: got.get('refresh_token'), expires_in: Number(got.get('expires_in')), user });
   }
   static isArrival(hash) { return /^#(.*&)?(access_token|error)=/.test(hash); }

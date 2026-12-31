@@ -280,8 +280,8 @@
     <h2>Sign in</h2>
     <label id="signEmailRow">Email <input id="signEmail" type="email" autocomplete="email" required></label>
     <div id="signSent" hidden>
-      <p>Check <b id="signTo"></b>. Open the link in this browser, or enter the code.</p>
-      <label>Code <input id="signCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>
+      <p>Check <b id="signTo"></b>. Open the link in this browser, or copy it and paste it here.</p>
+      <label>Link <input id="signCode" autocomplete="off" spellcheck="false"></label>
     </div>
     <p id="signError" class="formError" role="alert"></p>
     <div class="row"><button type="button" id="signCancel">Cancel</button><button id="signGo" class="main">Send email</button></div>

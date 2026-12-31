@@ -251,7 +251,7 @@ async function startAccount() {
   const { hash } = location;
   if (!Cloud.isArrival(hash)) { showAccount(); return cloud.sync(); }
   window.history.replaceState(null, '', location.pathname); // keep the keys out of the address
-  try { await cloud.arrive(hash); } catch (err) { console.error(err); cloud.report(err instanceof TypeError ? 'No connection, so signing in didn’t work' : err.message); }
+  try { await cloud.arrive(hash, (email) => confirm(`Sign in as ${email} on this device?`)); } catch (err) { console.error(err); cloud.report(err instanceof TypeError ? 'No connection, so signing in didn’t work' : err.message); }
 }
 
 // --- Backup file ---
