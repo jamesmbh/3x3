@@ -97,11 +97,28 @@ export function createPractice({ timesOf, onRun, onDelete }) {
     show();
   }
   function fillChoices() {
-    const option = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
-    $('practiceCase').replaceChildren(option('all', `All ${LIBRARY[set].length} cases`),
-      ...LIBRARY[set].map((c) => option(c.name, title(set, c.name))));
-    $('practiceCase').value = choice;
+    $('practiceCase').textContent = single() ? title(set, choice) : `All ${LIBRARY[set].length} cases`;
     for (const b of document.querySelectorAll('[data-practice]')) b.setAttribute('aria-pressed', b.dataset.practice === set);
+  }
+
+  /** Opens or closes the grid of cases. */
+  function openPicker(open) {
+    $('practicePicker').hidden = !open;
+    $('practiceCase').setAttribute('aria-expanded', open);
+    if (!open) return;
+    const button = (value, ...content) => {
+      const b = document.createElement('button');
+      b.append(...content);
+      b.setAttribute('aria-pressed', value === choice);
+      b.onclick = () => { openPicker(false); choose(set, value); };
+      return b;
+    };
+    $('practicePicker').replaceChildren(button('all', `All ${LIBRARY[set].length} cases`), ...LIBRARY[set].map((c) => {
+      const b = button(c.name, picture(set, c.name), c.name);
+      b.setAttribute('aria-label', title(set, c.name));
+      return b;
+    }));
+    $('practicePicker').scrollTop = 0;
   }
 
   function tick() {
@@ -174,8 +191,15 @@ export function createPractice({ timesOf, onRun, onDelete }) {
     else if (drill.phase === 'solve' || drill.phase === 'setup') peeked = false;
     show();
   };
+  $('practiceCase').onclick = () => openPicker($('practicePicker').hidden);
+  addEventListener('pointerdown', (e) => { if (!e.target.closest('#practicePicker, #practiceCase')) openPicker(false); });
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || $('practicePicker').hidden) return;
+    openPicker(false);
+    $('practiceCase').focus();
+  });
+  addEventListener('hashchange', () => openPicker(false));
   for (const b of document.querySelectorAll('[data-practice]')) b.onclick = () => choose(b.dataset.practice, 'all');
-  $('practiceCase').onchange = () => choose(set, $('practiceCase').value);
   $('practiceSkip').onclick = () => { peeked = $('showAlg').checked; drill.load(); show(); };
   $('useSetup').checked = localStorage.getItem(SETUP) === 'on';
   $('useSetup').onchange = () => {
