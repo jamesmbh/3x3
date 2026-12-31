@@ -35,13 +35,13 @@
   #practiceView select:not([hidden], select:not([hidden]) ~ select) { margin-left: auto; }
   #practiceReps { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; max-width: 440px; margin: 10px 0 0; padding: 0; font-variant-numeric: tabular-nums; }
   #practiceReps li:first-child { color: var(--accent); font-weight: 600; }
-  #practiceTable { max-width: 560px; }
+  #practiceTable, #sandboxTable { max-width: 560px; }
   .algorithm button { display: block; font: inherit; text-align: left; padding: 0; border: 0; border-radius: 3px; background: none; color: inherit; cursor: pointer; }
   .algorithm button::after { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 0 4px 10px; border: solid var(--dim); border-width: 0 2px 2px 0; transform: rotate(45deg); }
   .algorithm button[aria-expanded=true]::after { margin-bottom: 0; transform: rotate(225deg); }
   .algorithm button:hover { color: var(--accent); }
   .algorithm ul { list-style: none; margin: 4px 0 2px; padding: 0; }
-  #algList .algorithm li { display: block; padding: 5px 0; border: 0; line-height: 1.3; font-size: 16px; font-weight: 400; }
+  .card .algorithm li { display: block; padding: 5px 0; border: 0; line-height: 1.3; font-size: 16px; font-weight: 400; }
   button { font: inherit; font-weight: 600; padding: 8px 18px; border-radius: 6px; border: 1px solid var(--line); background: none; color: inherit; cursor: pointer; }
   button.main { background: var(--accent); border-color: var(--accent); color: var(--bg); }
   button:disabled { opacity: .5; cursor: default; }
@@ -117,9 +117,9 @@
   .small[aria-pressed=true] { background: var(--accent); color: var(--bg); border-color: var(--accent); }
   [hidden] { display: none !important; }
   .live { position: relative; }
-  /* Instructions and the case button sit in the empty corner above the cube, so they never push anything. */
+  /* Instructions sit in the empty corner above the cube, so they never push anything. */
   .over { position: absolute; top: 0; left: 0; z-index: 1; width: calc(50% - 20px); pointer-events: none; }
-  #findCase { pointer-events: auto; margin-top: 6px; }
+  .top { align-self: start; } #sandboxCase { min-height: 146px; } #sandboxPicture { cursor: pointer; } #sandboxName { font-weight: 600; padding: 0; }
   #stage { height: 390px; overflow: hidden; position: relative; cursor: grab; touch-action: none; user-select: none; }
   #stage:active { cursor: grabbing; }
   #stage:focus-visible { outline-offset: -3px; }
@@ -134,12 +134,12 @@
   input, select { font: inherit; width: 100%; height: 42px; padding: 8px 10px; border: 1px solid var(--dim); border-radius: 6px; background: none; color: inherit; }
   #macError, .formError { min-height: 24px; margin: 6px 0; color: light-dark(#a82a1c, #ff9b8c); }
   .row { display: flex; gap: 10px; justify-content: flex-end; }
-  @media (max-width: 700px) { #list .m { grid-row: 2; grid-column: 2 / -1; font-size: 14px; } #list .s { grid-row: 3; } #list .p { grid-row: 4; } .live { grid-template-columns: minmax(0, 1fr); gap: 8px; } #practiceView .bar select { flex: 1 1 40%; min-width: 0; } #stage { height: 350px; } .over { position: static; width: auto; min-height: 24px; } #findCase { position: absolute; top: 48px; left: 0; } }
+  @media (max-width: 700px) { #list .m { grid-row: 2; grid-column: 2 / -1; font-size: 14px; } #list .s { grid-row: 3; } #list .p { grid-row: 4; } .live { grid-template-columns: minmax(0, 1fr); gap: 8px; } #practiceView .bar select { flex: 1 1 40%; min-width: 0; } #stage { height: 350px; } .over { position: static; width: auto; min-height: 24px; } }
 </style>
 <main>
   <header>
     <h1>Cube timer</h1>
-    <nav aria-label="Pages"><a id="toTimer" href="#timer">Timer</a><a id="toStats" href="#stats">Stats</a><a id="toAlgs" href="#algorithms">Algorithms</a><a id="toPractice" href="#practice">Practice</a></nav>
+    <nav aria-label="Pages"><a id="toTimer" href="#timer">Timer</a><a id="toSandbox" href="#sandbox">Sandbox</a><a id="toStats" href="#stats">Stats</a><a id="toAlgs" href="#algorithms">Algorithms</a><a id="toPractice" href="#practice">Practice</a></nav>
     <button id="resetCube" title="Use this when the cube in your hands is solved, with yellow on top and orange in front">Reset cube</button>
     <button id="recenter" title="Show yellow on top, orange in front">Recenter view</button>
     <span id="battery" class="dim" title="Your cube’s battery" hidden></span>
@@ -157,7 +157,7 @@
   </div>
   <div id="scramble" class="moves" aria-label="Scramble"></div>
   <div id="timerLive" class="live">
-    <div class="over"><p id="hint" class="hint"></p><button id="findCase" class="main" hidden></button></div>
+    <div class="over"><p id="hint" class="hint"></p></div>
     <div id="stage" tabindex="0" role="group" aria-label="3D cube. Drag or use the arrow keys to rotate it."><canvas id="cube"></canvas><small>Drag to line it up with your cube</small></div>
     <div>
       <div id="time" class="time" role="timer" aria-live="off">0.00</div>
@@ -188,6 +188,32 @@
     <ol id="list"></ol>
     <p id="older" class="note" hidden>Showing your latest 100 solves. Older ones are still saved.</p>
   </section>
+  </div>
+  <div id="sandboxView" class="view" hidden>
+    <div class="bar"><div class="switches"></div></div>
+    <div id="sandboxLive" class="live">
+      <div class="over"><p id="sandboxHint" class="hint" role="status"></p></div>
+      <div class="top">
+        <div id="sandboxCase">
+          <p id="sandboxNone" class="note" hidden>No OLL or PLL on your cube.</p>
+          <div id="sandboxCard" class="card" hidden>
+            <div id="sandboxPicture"></div>
+            <div>
+              <h3><button id="sandboxName" class="case" title="Practice this case"></button></h3>
+              <dl id="sandboxAlg"></dl>
+              <button id="sandboxPractice" class="small">Practice</button>
+            </div>
+          </div>
+        </div>
+        <div id="sandboxTime" class="time">0.00</div>
+        <div id="sandboxLast" class="note"></div>
+      </div>
+    </div>
+    <section>
+      <h2>Latest algorithms</h2>
+      <p id="sandboxEmpty" class="note">Every OLL and PLL you do will show up here.</p>
+      <table id="sandboxTable" class="numbers"><thead><tr><th scope="col">Case</th><th scope="col">Time</th><th scope="col">Moves</th><th></th></tr></thead><tbody id="sandboxRows"></tbody></table>
+    </section>
   </div>
   <div id="practiceView" class="view" hidden>
     <div class="bar">

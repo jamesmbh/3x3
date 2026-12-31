@@ -50,7 +50,7 @@ const TITLES = { OLL: (n) => `OLL ${n}`, PLL: (n) => `${n} perm`, F2L: (n) => `F
 let current = 'OLL';
 
 /** The algorithm as a button that opens and closes a list of other ones for the same case. */
-function algorithm(set, c) {
+export function algorithm(set, c) {
   const dd = document.createElement('dd'), button = document.createElement('button'), more = document.createElement('div');
   dd.className = 'algorithm';
   button.textContent = c.alg;
@@ -112,7 +112,7 @@ export function openCase(set, name) {
 
 // --- Switching pages ---
 
-const PAGES = { '#timer': ['timerView', 'toTimer'], '#algorithms': ['algView', 'toAlgs'], '#stats': ['statsView', 'toStats'], '#practice': ['practiceView', 'toPractice'] };
+const PAGES = { '#timer': ['timerView', 'toTimer'], '#sandbox': ['sandboxView', 'toSandbox'], '#algorithms': ['algView', 'toAlgs'], '#stats': ['statsView', 'toStats'], '#practice': ['practiceView', 'toPractice'] };
 function route() {
   const page = PAGES[location.hash] ? location.hash : '#timer';
   for (const [hash, [view, link]] of Object.entries(PAGES)) {

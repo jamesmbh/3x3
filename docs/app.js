@@ -4,10 +4,10 @@ import { cubeView } from './view.js';
 import { STEPS } from './breakdown.js';
 import * as history from './history.js';
 import { caseTitle } from './library.js';
-import { caseNow } from './cases.js';
 import * as statsPage from './statspage.js';
 import { Listener } from './listen.js';
 import * as practicePage from './practicepage.js';
+import * as sandboxPage from './sandbox.js';
 import { cleanRun } from './drill.js';
 import { Cloud } from './cloud.js';
 import { CLOUD } from './config.js';
@@ -356,8 +356,10 @@ const practice = practicePage.createPractice({
   onDelete: (run) => save({ remove: run.date }),
 });
 
+const sandbox = sandboxPage.createSandbox({ onDelete: (run) => save({ remove: run.date }) });
+
 // Any OLL or PLL done outside a scramble or a timed solve is recorded too, once turning pauses.
-let heard = [], hearTimer = 0;
+let page = 'timer', heard = [], hearTimer = 0;
 const listener = new Listener({
   timesOf,
   onRun(run) {
@@ -367,7 +369,7 @@ const listener = new Listener({
 });
 function hearOut() {
   clearTimeout(hearTimer);
-  if (practicing && practice.midway()) { hearTimer = setTimeout(hearOut, 1500); return; }
+  if (pages[page]?.midway()) { hearTimer = setTimeout(hearOut, 1500); return; }
   listener.finish();
   saveHeard();
 }
@@ -377,7 +379,7 @@ function saveHeard() {
   heard = [];
   practice.heard(runs.at(-1));
   for (const run of runs) save({ upsert: run });
-  status(runs.map((r) => `${caseTitle(r.practice, r.name)} ${format(r.ms)}`).join(', '), 'ok');
+  if (page !== 'sandbox') status(runs.map((r) => `${caseTitle(r.practice, r.name)} ${format(r.ms)}`).join(', '), 'ok');
 }
 /** One turn. `used` is how many of the latest turns were for something else, like a scramble or a run in Practice. */
 function hear(event, used) {
@@ -388,17 +390,19 @@ function hear(event, used) {
   else hearTimer = setTimeout(hearOut, 1500);
 }
 
-// The Timer and Practice pages share the cube on screen and its Gyro switch, and only the open one follows your turns.
-let practicing = false;
+// The Timer, Sandbox and Practice pages share the cube on screen and its Gyro switch, and only the open one follows
+// your turns. Behind the other pages, the timer keeps going.
+const pages = { practice, sandbox };
 function switchPage() {
-  if (practicing === practicePage.active()) return;
+  const next = practicePage.active() ? 'practice' : sandboxPage.active() ? 'sandbox' : 'timer';
+  if (page === next) return;
   hearOut();
-  practicing = !practicing;
-  document.querySelector(practicing ? '#practiceLive .over' : '#timerLive .over').after(stage);
-  document.querySelector(practicing ? '#practiceView .switches' : '#timerView .switches').prepend($('useGyro').parentElement);
-  if (practicing) {
+  page = next;
+  document.querySelector(`#${page}Live .over`).after(stage);
+  document.querySelector(`#${page}View .switches`).prepend($('useGyro').parentElement);
+  if (pages[page]) {
     if (session.phase === 'solving') session.abandon();
-    practice.open(conn && stateKnown ? state : null);
+    pages[page].open(conn && stateKnown ? state : null);
   } else {
     if (conn && stateKnown) session.snapshot(state);
     showSession();
@@ -521,8 +525,6 @@ $('time').oncontextmenu = (e) => { if (session.needsRelease) e.preventDefault();
 addEventListener('click', (e) => { if (e.detail && e.target.closest('button, .check')) document.activeElement?.blur(); });
 
 let passing = false; // the status message is about something that is over once a scramble gets going
-let found = null;
-$('findCase').onclick = () => { if (found) document.dispatchEvent(new CustomEvent('practice', { detail: { set: found.set, name: found.name, show: true } })); };
 
 /** Keeps a given scramble on one line by shrinking it if needed. On phones that would be too small to read, so it wraps. */
 let fitted = '';
@@ -583,10 +585,6 @@ function showSession() {
   if (holdFrom !== null) showHold();
   $('doneMixing').hidden = !mixedUp();
   $('startScramble').hidden = phase !== 'idle' || !conn || !session.state || (!own && !scramble.length);
-  // Outside a timed solve, offer the algorithm for the case the cube is on.
-  found = conn && session.state && phase !== 'solving' && !inspecting() ? caseNow(session.state) : null;
-  $('findCase').hidden = !found;
-  if (found) $('findCase').textContent = caseTitle(found.set, found.name);
   $('useOwn').disabled = phase === 'solving';
   $('newScramble').disabled = own ? phase === 'idle' : !scramble.length;
   $('newScramble').textContent = phase === 'solving' ? 'Cancel solve' : own ? 'Cancel scramble' : 'New scramble';
@@ -628,7 +626,9 @@ function showBreakdown() {
 function showHistory() {
   showBreakdown();
   statsPage.update(solves);
-  practice.update(records.filter((r) => r.practice), solves);
+  const runs = records.filter((r) => r.practice);
+  practice.update(runs, solves);
+  sandbox.update(runs);
   $('best').textContent = format(best(solves));
   $('ao5').textContent = format(average(solves, 5));
   $('ao12').textContent = format(average(solves, 12));
@@ -690,9 +690,9 @@ function onEvent(e) {
   if (e.type === 'MOVE') {
     state = applyMove(state, e.move);
     view.turn(e.move, state);
-    const held = practicing ? heldBefore(lastMoveAt) : undefined;
+    const held = pages[page] ? heldBefore(lastMoveAt) : undefined;
     lastMoveAt = performance.now();
-    if (stateKnown && practicing) hear(e, practice.turn(state, e, held));
+    if (stateKnown && pages[page]) hear(e, pages[page].turn(state, e, held) ?? 0);
     else if (stateKnown) {
       const free = session.phase === 'idle';
       if (!free) hearOut();
@@ -710,7 +710,7 @@ function onEvent(e) {
     stateKnown = true;
     state = e.facelets;
     if (!match) { view.show(state); hearOut(); listener.clear(); } // a turn got lost
-    if (practicing) practice.snapshot(state);
+    if (pages[page]) pages[page].snapshot(state);
     else { session.snapshot(state); showSession(); }
   } else if (e.type === 'GYRO') {
     const q = fromCube(e.quaternion);
@@ -742,6 +742,7 @@ function ended(text) {
   hearOut();
   listener.clear();
   practice.connected(false);
+  sandbox.connected(false);
   showSession();
   if (midSolve) text += ' That solve wasn’t saved.';
   if (gyro) { align = multiply(align, gyro.shown); gyro = null; } // hold the last pose
@@ -831,6 +832,7 @@ $('connect').onclick = async () => {
     $('connect').textContent = 'Disconnect';
     status('Connected.', 'ok');
     practice.connected(true);
+    sandbox.connected(true);
     showSession();
     for (const type of ['REQUEST_FACELETS', 'REQUEST_BATTERY']) {
       await conn?.sendCommand({ type }).catch((err) => console.warn(type, err));
@@ -874,7 +876,8 @@ $('resetCube').onclick = async () => {
   session.state = SOLVED;
   session.abandon();
   listener.clear();
-  if (practicing) practice.reset(state);
+  if (page === 'practice') practice.reset(state);
+  if (page === 'sandbox') sandbox.snapshot(state);
   showSession();
   try {
     await conn.sendCommand({ type: 'REQUEST_RESET' });
