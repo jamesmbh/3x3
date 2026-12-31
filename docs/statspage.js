@@ -58,9 +58,9 @@ function drawChart() {
   chart = null;
   $('tip').hidden = true;
   const dnfs = points.filter((p) => p.time === Infinity).length;
-  $('chartNote').textContent = dnfs ? `${dnfs} DNF ${dnfs === 1 ? 'solve is' : 'solves are'} not drawn.` : '';
+  $('chartNote').textContent = dnfs ? `${dnfs} DNF` : '';
   const values = points.flatMap((p) => [p.time, p.ao5]).filter((v) => v !== null && Number.isFinite(v)).map((v) => v / 1000);
-  if (!values.length) { $('chartNote').textContent = 'Every solve in this range is a DNF.'; return; }
+  if (!values.length) { $('chartNote').textContent = 'All DNF'; return; }
 
   const width = svg.clientWidth, height = svg.clientHeight, left = 48, right = 14, top = 10, bottom = 28;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
@@ -131,10 +131,9 @@ $('chart').onkeydown = (e) => {
 
 function showSplits(chosen) {
   const s = splits(chosen);
-  $('splitsEmpty').hidden = s.count > 0;
   $('splits').hidden = s.count === 0;
   if (!s.count) return;
-  $('splitsNote').textContent = s.count === chosen.length ? '' : `From the ${s.count} of ${chosen.length} solves that have a breakdown.`;
+  $('splitsNote').textContent = s.count === chosen.length ? '' : `${s.count} of ${chosen.length} solves`;
   $('splitsNote').hidden = s.count === chosen.length;
   $('splitBar').replaceChildren(...STEPS.flatMap((name, i) => {
     if (!s.ms[i]) return [];
@@ -149,7 +148,6 @@ function showSplits(chosen) {
 
 function showCases(kind, chosen) {
   const list = cases(chosen, kind), set = kind.toUpperCase();
-  $(`${kind}Empty`).hidden = list.length > 0;
   $(`${kind}Table`).hidden = list.length === 0;
   $(`${kind}More`).hidden = list.length <= 8;
   $(`${kind}More`).textContent = showAll[kind] ? 'Show fewer' : `Show all ${list.length}`;

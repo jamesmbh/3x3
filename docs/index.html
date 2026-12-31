@@ -19,7 +19,7 @@
   nav a[aria-current] { color: var(--ink); border-color: var(--accent); }
   .set[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--bg); }
   /* Shared by every page: spacing, small notes, and a case with its algorithm and setup. */
-  .view { margin-top: 10px; } .view section { margin-top: 24px; }
+  .view { margin-top: 4px; } .view section { margin-top: 24px; }
   .note { margin: 8px 0; font-size: 14px; color: var(--dim); } .note:empty { display: none; }
   .card { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 18px; align-items: start; padding: 14px 0; }
   .card h3 { margin: 0 0 2px; font-size: 16px; }
@@ -46,7 +46,7 @@
   button.main { background: var(--accent); border-color: var(--accent); color: var(--bg); }
   button:disabled { opacity: .5; cursor: default; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  #status { margin: 14px 0 0; min-height: 24px; color: var(--dim); }
+  #status { margin: 0; min-height: 28px; padding-top: 4px; font-size: 14px; color: var(--dim); }
   #status[data-kind=ok] { color: var(--accent); }
   #status[data-kind=error] { color: light-dark(#a82a1c, #ff9b8c); }
   .moves { min-height: 35px; display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 20px 0 8px; font-size: 26px; font-weight: 600; line-height: 1.35; }
@@ -115,7 +115,7 @@
   #saveError { color: light-dark(#a82a1c, #ff9b8c); }
   .small { padding: 2px 10px; font-size: 14px; font-weight: 400; }
   .small[aria-pressed=true] { background: var(--accent); color: var(--bg); border-color: var(--accent); }
-  [hidden] { display: none !important; }
+  [hidden], section:has(> table[hidden]), section:has(> #splits[hidden]) { display: none !important; }
   .live { position: relative; }
   /* Instructions sit in the empty corner above the cube, so they never push anything. */
   .over { position: absolute; top: 0; left: 0; z-index: 1; width: calc(50% - 20px); pointer-events: none; }
@@ -123,7 +123,6 @@
   #stage { height: 390px; overflow: hidden; position: relative; cursor: grab; touch-action: none; user-select: none; }
   #stage:active { cursor: grabbing; }
   #stage:focus-visible { outline-offset: -3px; }
-  #stage small { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; color: var(--dim); font-size: 14px; }
   #cube { position: absolute; inset: 0; width: 100%; height: 100%; }
   .dim { color: var(--dim); }
   dl { margin: 0; }
@@ -158,7 +157,7 @@
   <div id="scramble" class="moves" aria-label="Scramble"></div>
   <div id="timerLive" class="live">
     <div class="over"><p id="hint" class="hint"></p></div>
-    <div id="stage" tabindex="0" role="group" aria-label="3D cube. Drag or use the arrow keys to rotate it."><canvas id="cube"></canvas><small>Drag to line it up with your cube</small></div>
+    <div id="stage" tabindex="0" role="group" aria-label="3D cube. Drag or use the arrow keys to rotate it."><canvas id="cube"></canvas></div>
     <div>
       <div id="time" class="time" role="timer" aria-live="off">0.00</div>
       <dl class="stats">
@@ -184,18 +183,16 @@
       <input type="file" id="restoreFile" accept=".json,application/json" hidden></div>
     <p id="storageNote" class="note"></p>
     <p id="backupNote" class="note" role="status"></p>
-    <p id="empty" class="note">Your solves will show up here.</p>
     <ol id="list"></ol>
-    <p id="older" class="note" hidden>Showing your latest 100 solves. Older ones are still saved.</p>
+    <p id="older" class="note" hidden>Latest 100 solves</p>
   </section>
   </div>
   <div id="sandboxView" class="view" hidden>
     <div class="bar"><div class="switches"></div></div>
     <div id="sandboxLive" class="live">
-      <div class="over"><p id="sandboxHint" class="hint" role="status"></p></div>
+      <div class="over"></div>
       <div class="top">
         <div id="sandboxCase">
-          <p id="sandboxNone" class="note" hidden>No OLL or PLL on your cube.</p>
           <div id="sandboxCard" class="card" hidden>
             <div id="sandboxPicture"></div>
             <div>
@@ -211,7 +208,6 @@
     </div>
     <section>
       <h2>Latest algorithms</h2>
-      <p id="sandboxEmpty" class="note">Every OLL and PLL you do will show up here.</p>
       <table id="sandboxTable" class="numbers"><thead><tr><th scope="col">Case</th><th scope="col">Time</th><th scope="col">Moves</th><th></th></tr></thead><tbody id="sandboxRows"></tbody></table>
     </section>
   </div>
@@ -242,12 +238,11 @@
     </div>
     <section>
       <div class="bar"><h2>Practice times</h2><button id="practiceDelete" class="small" hidden>Delete last run</button><button id="practiceMore" class="small" hidden></button></div>
-      <p id="practiceEmpty" class="note">Your average for each case will show up here.</p>
       <table id="practiceTable" class="numbers"><thead><tr><th scope="col">Case</th><th scope="col">Average of last 5</th><th scope="col">Best</th><th scope="col">Runs</th></tr></thead><tbody id="practiceRows"></tbody></table>
     </section>
   </div>
   <div id="statsView" class="view" hidden>
-    <p id="statsEmpty" class="note">No solves yet. Do a few on the Timer page and your stats will show up here.</p>
+    <p id="statsEmpty" class="note">No solves yet</p>
     <div id="statsBody">
       <div class="bar" role="group" aria-label="Which solves to count">
         <button class="set" data-range="0">All solves</button><button class="set" data-range="12">Last 12</button><button class="set" data-range="50">Last 50</button><button class="set" data-range="100">Last 100</button>
@@ -261,7 +256,6 @@
       </section>
       <section>
         <h2>Average split</h2>
-        <p id="splitsEmpty" class="note">Your next solve will add its cross, F2L, OLL and PLL times here.</p>
         <div id="splits">
           <div id="splitBar" class="split" aria-hidden="true"></div>
           <table class="numbers"><thead><tr><th scope="col">Step</th><th scope="col">Time</th><th scope="col">Share</th><th scope="col">Moves</th></tr></thead><tbody id="splitRows"></tbody></table>
@@ -271,12 +265,10 @@
       <div class="pair">
       <section>
         <div class="bar"><h2>OLL cases</h2><button id="ollMore" class="small" hidden></button></div>
-        <p id="ollEmpty" class="note">Cases show up here after a solve that needs one.</p>
         <table id="ollTable" class="numbers"><thead><tr><th scope="col">Case</th><th scope="col">Average</th><th scope="col" title="Time before your first turn">Pause</th><th scope="col">Turning</th><th scope="col">Seen</th></tr></thead><tbody id="ollRows"></tbody></table>
       </section>
       <section>
         <div class="bar"><h2>PLL cases</h2><button id="pllMore" class="small" hidden></button></div>
-        <p id="pllEmpty" class="note">Cases show up here after a solve that needs one.</p>
         <table id="pllTable" class="numbers"><thead><tr><th scope="col">Case</th><th scope="col">Average</th><th scope="col" title="Time before your first turn">Pause</th><th scope="col">Turning</th><th scope="col">Seen</th></tr></thead><tbody id="pllRows"></tbody></table>
       </section>
       </div>
@@ -285,7 +277,7 @@
   <div id="algView" class="view" hidden>
     <div class="bar">
       <button class="set" data-set="OLL">OLL</button><button class="set" data-set="PLL">PLL</button><button class="set" data-set="F2L">F2L</button>
-      <input id="algSearch" type="search" aria-label="Find a case" placeholder="Find a case, like 21 or T">
+      <input id="algSearch" type="search" aria-label="Find a case" placeholder="Find a case">
     </div>
     <p id="algCount" class="note" role="status"></p>
     <ul id="algList"></ul>
@@ -294,8 +286,7 @@
 <dialog id="macDialog">
   <form id="macForm">
     <h2>Enter the cube’s Bluetooth address</h2>
-    <p>Browsers don’t share the address of <b id="macName"></b>, and the cube can’t connect without it. You only need to do this once on this device.</p>
-    <p>Open a new tab, go to <code>chrome://bluetooth-internals/#devices</code>, start a scan and find your cube by name.</p>
+    <p>Scan for <b id="macName"></b> in a new tab at <code>chrome://bluetooth-internals/#devices</code> and copy its address.</p>
     <label>Address <input id="mac" placeholder="0C:3D:5E:12:34:56" autocomplete="off" spellcheck="false"></label>
     <p id="macError" role="alert"></p>
     <div class="row"><button type="button" id="macCancel">Cancel</button><button class="main">Connect</button></div>

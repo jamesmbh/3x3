@@ -193,14 +193,14 @@ const cloud = new Cloud({
   cubes: { read: () => stored(MACS, {}), write: (all) => localStorage.setItem(MACS, JSON.stringify(all)) },
   onChange: showAccount,
 });
-const SAVED = WEBSITE ? 'Solves are kept in this browser, on this device.' : 'Solves are saved in a file on this laptop.';
 function showAccount() {
   const { email, problem } = cloud;
   $('account').hidden = !cloud.on;
   $('account').textContent = email ? 'Sign out' : 'Sign in';
-  $('storageNote').textContent = email
-    ? (!problem ? `Saved to your account, ${email}.` : problem === 'offline' ? 'No connection. New solves will be saved to your account when you’re back online.' : `Not saved to your account: ${problem}.`)
-    : problem ? `${SAVED} ${problem}.` : WEBSITE ? `${SAVED} Clearing its data erases them, so download a backup now and then.` : SAVED;
+  $('account').title = email ?? '';
+  // Only worth a line when solves aren't reaching the account.
+  $('storageNote').textContent = problem ? (problem === 'offline' ? 'Offline. Solves will sync when you’re back.' : `Not synced: ${problem}.`)
+    : WEBSITE && !email ? 'Not signed in. Solves are only saved in this browser.' : '';
 }
 $('account').onclick = () => {
   if (cloud.email) { cloud.leave(); return; }
@@ -434,12 +434,9 @@ function showInspection(ms) {
   $('time').textContent = penalty || Math.ceil((15000 - ms) / 1000);
   $('time').dataset.phase = penalty ? 'late' : ms >= 8000 ? 'hurry' : 'ready';
   // Judges call out at 8 and 12 seconds.
-  const hint = penalty === 'DNF' ? 'Over 17 seconds. This solve will be a DNF.'
-    : penalty ? 'Over 15 seconds. Starting now adds 2 seconds.'
-    : ms >= 12000 ? '12 seconds gone.' : ms >= 8000 ? '8 seconds gone.'
-    : session.needsRelease ? `Look it over, then hold ${HOLD_WITH} until it turns green.` : 'Look it over. The timer starts on your first turn.';
+  const hint = penalty ? '' : ms >= 12000 ? '12 seconds' : ms >= 8000 ? '8 seconds' : '';
   if ($('hint').textContent !== hint) $('hint').textContent = hint;
-  $('hint').dataset.kind = penalty ? 'error' : 'ok';
+  $('hint').dataset.kind = 'ok';
 }
 
 const INSPECT = 'cube-timer-inspection';
@@ -503,9 +500,7 @@ function letGo() {
 function showHold() {
   const green = performance.now() - holdFrom >= HOLD_MS;
   $('time').dataset.phase = green ? 'armed' : 'hold';
-  const hint = green ? 'Let go to start.' : 'Keep holding…';
-  if ($('hint').textContent !== hint) $('hint').textContent = hint;
-  $('hint').dataset.kind = green ? 'ok' : '';
+  $('hint').textContent = '';
 }
 // Once scrambled, Space does nothing else, so it can't press Disconnect by accident.
 for (const type of ['keydown', 'keyup']) {
@@ -543,7 +538,7 @@ new ResizeObserver(fitScramble).observe($('scramble'));
 
 function showSession() {
   const { phase, step, scramble } = session;
-  if (passing && conn && phase !== 'idle' && (step > 0 || phase !== 'scramble')) { passing = false; status('Connected.', 'ok'); }
+  if (passing && conn && phase !== 'idle' && (step > 0 || phase !== 'scramble')) { passing = false; status(''); }
   if (phase !== 'ready') holdFrom = null;
   if (phase === 'solving') {
     if (!startedAt) { startedAt = performance.now(); startTicking(); }
@@ -565,18 +560,14 @@ function showSession() {
   }));
   $('hint').dataset.kind = '';
   let hint;
-  if (!scramble.length && !own) hint = scrambleError ? 'Couldn’t make a scramble. Refresh the page to try again.' : 'Making a scramble…';
-  else if (!conn) hint = 'Connect your cube to start.';
-  else if (!session.state) hint = 'Reading your cube…';
-  else if (phase === 'idle') hint = ''; // the Start scramble button says it all
-  else if (phase === 'solving') hint = 'Solving. The timer stops when the cube is solved.';
-  else if (phase === 'ready') { hint = $('useInspection').checked ? (TOUCH ? 'Ready. Tap Start inspection.' : 'Press Space')
-    : session.needsRelease ? `Ready. Hold ${HOLD_WITH} until it turns green, then let go.` : 'Ready. The timer starts on your first turn.'; $('hint').dataset.kind = 'ok'; }
-  else if (own) hint = !mixedUp() ? '' : TOUCH ? 'Tap Done scrambling when you’re finished.'
-    : 'Press Space when you’re done scrambling.';
-  else if (lost) hint = 'Solve your cube first. If it already is, press Reset cube.';
-  else if (fix.length) { hint = `Wrong turn. To get back, do ${fix.map(flip).join(' ')}`; $('hint').dataset.kind = 'error'; }
-  else hint = step === 0 ? 'Yellow on top, orange in front. Follow the scramble.' : `${step} of ${scramble.length}`;
+  if (!scramble.length && !own) hint = scrambleError ? 'Couldn’t make a scramble. Refresh the page to try again.' : '';
+  else if (!conn || !session.state || phase === 'idle' || phase === 'solving') hint = '';
+  else if (phase === 'ready') { hint = $('useInspection').checked ? (TOUCH ? '' : 'Press Space')
+    : session.needsRelease ? `Hold ${HOLD_WITH}` : 'Ready'; $('hint').dataset.kind = 'ok'; }
+  else if (own) hint = !mixedUp() || TOUCH ? '' : 'Press Space when done';
+  else if (lost) hint = 'Solve your cube, or press Reset cube.';
+  else if (fix.length) { hint = `Wrong turn, do ${fix.map(flip).join(' ')}`; $('hint').dataset.kind = 'error'; }
+  else hint = '';
   $('hint').textContent = hint;
   $('timerView').classList.toggle('resting', own && !moves.length);
   fitScramble();
@@ -635,7 +626,6 @@ function showHistory() {
   $('total').textContent = solves.length;
   $('undoDelete').hidden = !deleted;
   $('download').disabled = !records.length;
-  $('empty').hidden = solves.length > 0;
   $('older').hidden = solves.length <= 100;
   $('list').replaceChildren(...solves.map((s, i) => ({ s, i })).slice(-100).reverse().map(({ s, i }) => {
     const row = document.createElement('li');
@@ -677,8 +667,7 @@ $('newScramble').onclick = () => {
   if (session.phase === 'solving') {
     const again = session.own ? session.ownScramble?.map(flip).join(' ') : null;
     session.abandon();
-    status(!session.own ? 'Canceled. To do the same scramble again, solve your cube and press Start scramble.'
-      : again ? `Canceled. To do it again, solve your cube and scramble with ${again}` : 'Canceled.');
+    status(again ? `Your scramble was ${again}` : '');
     passing = true;
   } else if (session.own) session.abandon();
   else session.newScramble();
@@ -802,7 +791,7 @@ function askMac(name) {
     $('macForm').onsubmit = (ev) => {
       ev.preventDefault();
       const hex = $('mac').value.replace(/[^0-9a-f]/gi, '').toUpperCase();
-      if (hex.length !== 12) { $('macError').textContent = 'An address has 12 characters, like 0C:3D:5E:12:34:56.'; return; }
+      if (hex.length !== 12) { $('macError').textContent = 'An address has 12 characters.'; return; }
       const mac = hex.match(/../g).join(':');
       if (!matches(mac, name)) { $('macError').textContent = `This cube’s address should end in ${suffix(name).match(/../g).join(':')}.`; return; }
       $('macDialog').close(mac);
@@ -826,13 +815,13 @@ $('connect').onclick = async () => {
   triedSaved = null;
   $('connect').disabled = true;
   try {
-    status('Pick your cube in the browser’s list. Turn a face if it isn’t there.', 'busy');
+    status('Turn a face if your cube isn’t listed.', 'busy');
     conn = await connectSmartCube({ macAddressProvider: findMac, onStatus: (s) => status(s, 'busy') });
     gyro = null; align = HOME; pose(); stateKnown = false; state = SOLVED; lastMoveAt = 0;
     sub = conn.events$.subscribe(onEvent);
     if (conn.deviceMAC) rememberMac(conn.deviceName, conn.deviceMAC);
     $('connect').textContent = 'Disconnect';
-    status('Connected.', 'ok');
+    status('');
     practice.connected(true);
     sandbox.connected(true);
     showSession();
@@ -884,8 +873,7 @@ $('resetCube').onclick = async () => {
   showSession();
   try {
     await conn.sendCommand({ type: 'REQUEST_RESET' });
-    status('Reset. The app now takes your cube as solved.', 'ok');
-    passing = true;
+    status('');
     await conn?.sendCommand({ type: 'REQUEST_FACELETS' });
   } catch (err) { status(`Couldn’t reset the cube: ${err.message}`, 'error'); }
 };
@@ -909,7 +897,6 @@ if (!navigator.bluetooth) {
   $('connect').disabled = true;
   status('This browser can’t connect to your cube. Use Chrome or Edge on a computer or an Android phone.', 'error');
 } else {
-  status('Turn a face to wake your cube, then connect.');
   // On the laptop, look ahead of time: the cube is easiest for Windows to find before it is connected.
   if (!WEBSITE) (async function poll() {
     if (!conn && !connecting) await refreshCubes();

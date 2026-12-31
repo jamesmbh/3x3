@@ -64,7 +64,6 @@ function write(el, alg, done) {
 export function algorithm(set, c) {
   const dd = document.createElement('dd'), button = document.createElement('button'), more = document.createElement('div');
   dd.className = 'algorithm';
-  button.title = 'Show other algorithms for this case';
   button.setAttribute('aria-expanded', 'false');
   more.hidden = true;
   const list = document.createElement('ul'), others = ALTERNATIVES[set][c.name];
@@ -120,7 +119,7 @@ function show() {
   const wanted = $('algSearch').value.trim().toLowerCase();
   const list = LIBRARY[current].filter((c) => !wanted || TITLES[current](c.name).toLowerCase().split(' ').some((w) => w === wanted)
     || (current === 'PLL' && c.name.toLowerCase().startsWith(wanted)) || TITLES[current](c.name).toLowerCase() === wanted);
-  $('algCount').textContent = list.length ? `${list.length} ${list.length === 1 ? 'case' : 'cases'}` : 'No case with that name. Try a number, or a letter for PLL.';
+  $('algCount').textContent = list.length ? '' : 'No match';
   cards = [];
   $('algList').replaceChildren(...list.map((c) => {
     const card = document.createElement('li');

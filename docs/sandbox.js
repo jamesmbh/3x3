@@ -15,7 +15,7 @@ const practice = ({ set, name }) => document.dispatchEvent(new CustomEvent('prac
 
 /** `onDelete(run)` removes a run. */
 export function createSandbox({ onDelete }) {
-  let runs = [], state = null, connected = false;
+  let runs = [], state = null;
   let current = null, follower = null, alg = null; // the case on screen
   let left = false, since = 0; // has the cube left that case, and for how many turns, not counting its algorithm
 
@@ -42,9 +42,7 @@ export function createSandbox({ onDelete }) {
 
   function show() {
     if (!active()) return;
-    $('sandboxHint').textContent = !connected ? 'Connect your cube to start.' : !state ? 'Reading your cube…' : '';
     $('sandboxCard').hidden = !current;
-    $('sandboxNone').hidden = Boolean(current) || !state;
     alg?.paint(follower);
   }
 
@@ -52,7 +50,6 @@ export function createSandbox({ onDelete }) {
     const latest = runs.slice(-10).reverse(), last = latest[0];
     $('sandboxTime').textContent = format(last ? last.ms : 0);
     $('sandboxLast').textContent = last ? `${title(last.practice, last.name)}, ${last.moves} moves` : '';
-    $('sandboxEmpty').hidden = Boolean(last);
     $('sandboxTable').hidden = !last;
     $('sandboxRows').replaceChildren(...latest.map((run) => {
       const row = document.createElement('tr'), head = document.createElement('th'), name = document.createElement('button');
@@ -96,7 +93,7 @@ export function createSandbox({ onDelete }) {
       state = newState;
       show();
     },
-    connected(yes) { connected = yes; if (!yes) { state = null; pick(null); } show(); },
+    connected(yes) { if (!yes) { state = null; pick(null); } show(); },
     update(list) { runs = list; if (active()) showRuns(); },
     open(newState) {
       state = newState;

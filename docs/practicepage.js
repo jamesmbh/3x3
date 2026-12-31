@@ -122,14 +122,11 @@ export function createPractice({ timesOf, onRun, onDelete }) {
       (free ? follower.setupDone > i : phase === 'ready' || (phase === 'setup' && step > i)) ? 'got' : phase === 'setup' && step === i && connected ? 'next' : ''));
     const fix = phase === 'setup' ? drill.fix.map(flip) : [];
     let hint, kind = '';
-    if (!connected) hint = 'Connect your cube to start.';
-    else if (!drill.state) hint = 'Reading your cube…';
-    else if (free) hint = '';
-    else if (phase === 'solve') hint = 'Solve your cube to do the setup, or just do the algorithm.';
-    else if (phase === 'ready') { hint = `Go. The timer starts on your first turn.`; kind = 'ok'; }
-    else if (phase === 'turning') hint = set === 'OLL' ? 'Stops when the whole top is yellow.' : 'Stops when the cube is solved.';
-    else if (fix.length) { hint = `Wrong turn. To get back, do ${fix.join(' ')}`; kind = 'error'; }
-    else hint = step === 0 ? 'Yellow on top, orange in front. Do the setup.' : `Setup: ${step} of ${drill.moves.length}`;
+    if (!connected || !drill.state || free || phase === 'turning') hint = '';
+    else if (phase === 'solve') hint = 'Solve your cube';
+    else if (phase === 'ready') { hint = 'Go'; kind = 'ok'; }
+    else if (fix.length) { hint = `Wrong turn, do ${fix.join(' ')}`; kind = 'error'; }
+    else hint = '';
     $('practiceHint').textContent = hint;
     $('practiceHint').dataset.kind = kind;
     if (phase === 'turning') {
@@ -141,7 +138,7 @@ export function createPractice({ timesOf, onRun, onDelete }) {
     $('practiceTime').dataset.phase = phase;
     $('practiceReps').replaceChildren(...(free ? reps.slice(-12).reverse() : []).map((ms) => Object.assign(document.createElement('li'), { textContent: format(ms) })));
     const latest = reps.slice(-5);
-    $('practiceLast').textContent = free ? (reps.length ? `${reps.length} ${reps.length === 1 ? 'time' : 'times'} so far, average of last ${latest.length}: ${format(latest.reduce((a, b) => a + b, 0) / latest.length)}` : '')
+    $('practiceLast').textContent = free ? (reps.length ? `Average of ${latest.length}: ${format(latest.reduce((a, b) => a + b, 0) / latest.length)}` : '')
       : last && phase !== 'ready' && phase !== 'turning' ? `${title(last.practice, last.name)}, ${last.moves} moves` : '';
     $('practiceSkip').disabled = false;
     $('practiceSkip').hidden = free;
@@ -150,7 +147,6 @@ export function createPractice({ timesOf, onRun, onDelete }) {
 
   function showResults() {
     const list = practiced(runs, set);
-    $('practiceEmpty').hidden = list.length > 0;
     $('practiceTable').hidden = list.length === 0;
     $('practiceMore').hidden = list.length <= 8;
     $('practiceMore').textContent = showAll ? 'Show fewer' : `Show all ${list.length}`;
