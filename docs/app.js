@@ -3,7 +3,7 @@ import { SOLVED, applyMove, fromCube, conjugate, multiply, Smoother } from './cu
 import { cubeView } from './view.js';
 import { STEPS } from './breakdown.js';
 import * as history from './history.js';
-import { caseTitle } from './library.js';
+import { caseTitle, followClear, followTurn } from './library.js';
 import * as statsPage from './statspage.js';
 import { Listener } from './listen.js';
 import * as practicePage from './practicepage.js';
@@ -690,8 +690,9 @@ function onEvent(e) {
   if (e.type === 'MOVE') {
     state = applyMove(state, e.move);
     view.turn(e.move, state);
-    const held = pages[page] ? heldBefore(lastMoveAt) : undefined;
+    const held = heldBefore(lastMoveAt);
     lastMoveAt = performance.now();
+    if (stateKnown) followTurn(flip(e.move), held);
     if (stateKnown && pages[page]) hear(e, pages[page].turn(state, e, held) ?? 0);
     else if (stateKnown) {
       const free = session.phase === 'idle';
@@ -709,7 +710,7 @@ function onEvent(e) {
     const match = state === e.facelets;
     stateKnown = true;
     state = e.facelets;
-    if (!match) { view.show(state); hearOut(); listener.clear(); } // a turn got lost
+    if (!match) { view.show(state); hearOut(); listener.clear(); followClear(); } // a turn got lost
     if (pages[page]) pages[page].snapshot(state);
     else { session.snapshot(state); showSession(); }
   } else if (e.type === 'GYRO') {
@@ -741,6 +742,7 @@ function ended(text) {
   session.abandon({ stateLost: true });
   hearOut();
   listener.clear();
+  followClear();
   practice.connected(false);
   sandbox.connected(false);
   showSession();
@@ -876,6 +878,7 @@ $('resetCube').onclick = async () => {
   session.state = SOLVED;
   session.abandon();
   listener.clear();
+  followClear();
   if (page === 'practice') practice.reset(state);
   if (page === 'sandbox') sandbox.snapshot(state);
   showSession();

@@ -16,7 +16,7 @@ const practice = ({ set, name }) => document.dispatchEvent(new CustomEvent('prac
 /** `onDelete(run)` removes a run. */
 export function createSandbox({ onDelete }) {
   let runs = [], state = null, connected = false;
-  let current = null, follower = null, line = null; // the case on screen
+  let current = null, follower = null, alg = null; // the case on screen
   let left = false, since = 0; // has the cube left that case, and for how many turns, not counting its algorithm
 
   const midway = () => Boolean(follower) && follower.done >= 2 && follower.done < follower.alg.split(' ').length;
@@ -28,7 +28,7 @@ export function createSandbox({ onDelete }) {
     since = 0;
     if (same(found, current)) return;
     current = found;
-    follower = line = null;
+    follower = alg = null;
     $('sandboxPicture').replaceChildren();
     $('sandboxAlg').replaceChildren();
     if (!current) return;
@@ -36,9 +36,8 @@ export function createSandbox({ onDelete }) {
     follower = new Follower([c.alg, ...ALTERNATIVES[set][name]], c.setup);
     $('sandboxPicture').replaceChildren(picture(set, name));
     $('sandboxName').textContent = title(set, name);
-    const dd = algorithm(set, c);
-    line = dd.querySelector('button');
-    $('sandboxAlg').replaceChildren(Object.assign(document.createElement('dt'), { textContent: 'Algorithm' }), dd);
+    alg = algorithm(set, c);
+    $('sandboxAlg').replaceChildren(Object.assign(document.createElement('dt'), { textContent: 'Algorithm' }), alg);
   }
 
   function show() {
@@ -46,10 +45,7 @@ export function createSandbox({ onDelete }) {
     $('sandboxHint').textContent = !connected ? 'Connect your cube to start.' : !state ? 'Reading your cube…' : '';
     $('sandboxCard').hidden = !current;
     $('sandboxNone').hidden = Boolean(current) || !state;
-    if (line) {
-      line.replaceChildren(...follower.alg.split(' ').flatMap((m, i) => [
-        Object.assign(document.createElement('span'), { textContent: m, className: i < follower.done ? 'got' : '' }), ' ']));
-    }
+    alg?.paint(follower);
   }
 
   function showRuns() {

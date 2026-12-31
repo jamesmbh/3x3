@@ -64,11 +64,36 @@ const share = (path, hold, turns) => turns.filter((m, i) => i === 0 || path.at.h
 /** Do these turns go through the algorithm from its first move to its end, give or take lining up the top layer? */
 const follows = (path, hold, turns) => path.at.get(effect(turns, hold))?.turned >= path.turned - 2 && share(path, hold, turns) === 1;
 
+/**
+ * For each hold, the position that the latest 1, 2, 3... of these turns would solve, and how many of the latest turns
+ * cancel out. Every follower that saw the same turns shares the answer, so that a whole page of them keeps up.
+ */
+const walks = new Map();
+function walk(turns) {
+  const key = turns.join(' ');
+  let found = walks.get(key);
+  if (found) return found;
+  let undone = 0;
+  const paths = HOLDS.map((hold) => {
+    let state = SOLVED;
+    return turns.map((_, i) => {
+      const m = turns.at(-1 - i);
+      state = applyMove(state, hold[m[0]] + (m.length > 1 ? '' : "'"));
+      if (state === SOLVED) undone = Math.max(undone, i + 1);
+      return state;
+    });
+  });
+  if (walks.size > 5) walks.clear();
+  walks.set(key, found = { paths, undone });
+  return found;
+}
+
 export class Follower {
   /** The first algorithm is the one to show when it isn't clear yet which one it is. */
   constructor(algs, setup) {
     this.algs = algs.map(positions);
     this.setup = positions(setup);
+    this.known = new Set([...this.algs, this.setup].flatMap((path) => [...path.at.keys()]));
     this.clear();
   }
 
@@ -87,6 +112,13 @@ export class Follower {
     this.alg = (onSetup || !match ? this.algs[0] : match.path).alg;
     this.done = onSetup ? 0 : match?.done ?? 0;
     this.setupDone = (onSetup ? match.done : match?.setupDone) ?? 0;
+  }
+
+  /** How many moves of one of the algorithms are finished. Several can be the same turns, written for another hold. */
+  doneOf(alg) {
+    if (alg === this.alg || !this.match) return alg === this.alg ? this.done : 0;
+    const path = this.algs.find((p) => p.alg === alg), { state, hold, turns } = this.match, done = path?.at.get(state)?.done;
+    return done && share(path, hold, turns) >= 0.75 ? done : 0; // they all end in the same position, so look at the way there
   }
 
   /**
@@ -113,13 +145,12 @@ export class Follower {
     // When several fit, the first one counts. Partway through, that is whatever you were already doing.
     const [main, ...others] = this.algs, { setup } = this;
     const paths = !midway ? [main, setup, ...others] : this.match.path === setup ? [setup, main, ...others] : [main, ...others, setup];
-    let best = null, undone = 0; // how many of the latest turns cancel out
-    for (const hold of HOLDS) {
-      let state = SOLVED;
+    const { paths: states, undone } = walk(this.turns);
+    let best = null;
+    for (const [h, hold] of HOLDS.entries()) {
       for (let n = 1; n <= this.turns.length; n++) {
-        const m = this.turns.at(-n);
-        state = applyMove(state, hold[m[0]] + (m.length > 1 ? '' : "'"));
-        if (state === SOLVED) undone = Math.max(undone, n);
+        const state = states[h][n - 1];
+        if (!this.known.has(state)) continue;
         if (best && (n < best.n || (n === best.n && best.rank === 2))) continue;
         for (const path of paths) {
           const at = path.at.get(state);
@@ -129,13 +160,14 @@ export class Follower {
           // another way or doing another algorithm shows once it is clear.
           const rank = !expected ? 0 : path === main || path === setup ? 2 : 1;
           if ((rank < 2 && at.turned < 4) || (n === best?.n && rank <= best.rank)) continue;
-          best = { ...at, n, path, hold, expected, rank, setupDone: path === main && either ? setup.at.get(state)?.done : 0 };
+          best = { ...at, state, n, path, hold, expected, rank, setupDone: path === main && either ? setup.at.get(state)?.done : 0 };
           break;
         }
       }
     }
     // Turning L' and then L back is no start, even when the algorithm starts with L.
     if (best?.turned < 3 && undone > best.n) best = null;
+    if (best) best.turns = this.turns.slice(-best.n);
     this.show(best);
     this.didSetup = this.isSetup(best, this.turns.slice(-best?.n));
     if (this.didSetup && best.done === setup.count) { // the algorithm comes next, from scratch

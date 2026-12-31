@@ -1,6 +1,7 @@
 // The Algorithms page.
 import { LIBRARY, pieceAt } from './cases.js';
 import { ALTERNATIVES } from './alternatives.js';
+import { Follower } from './follow.js';
 
 const $ = (id) => document.getElementById(id);
 const COLOR = { U: '#f6d21f', D: '#f7f7f4', F: '#f57c14', B: '#d42a2a', R: '#1f5fd0', L: '#18a34a' }; // yellow on top, orange in front
@@ -49,20 +50,69 @@ function cornerView({ state }) {
 const TITLES = { OLL: (n) => `OLL ${n}`, PLL: (n) => `${n} perm`, F2L: (n) => `F2L ${n}` };
 let current = 'OLL';
 
-/** The algorithm as a button that opens and closes a list of other ones for the same case. */
+/** Writes out moves, with the first `done` of them green. */
+function write(el, alg, done) {
+  const key = `${done} ${alg}`;
+  if (el.written === key) return;
+  el.written = key;
+  el.replaceChildren(...alg.split(' ').flatMap((m, i) => [Object.assign(document.createElement('span'), { textContent: m, className: i < done ? 'got' : '' }), ' ']));
+}
+/**
+ * The algorithm as a button that opens and closes a list of other ones for the same case. Its `paint(follower)` turns
+ * the moves you have done green. With the list closed, the button shows whichever one you are doing.
+ */
 export function algorithm(set, c) {
   const dd = document.createElement('dd'), button = document.createElement('button'), more = document.createElement('div');
   dd.className = 'algorithm';
-  button.textContent = c.alg;
   button.title = 'Show other algorithms for this case';
   button.setAttribute('aria-expanded', 'false');
   more.hidden = true;
   const list = document.createElement('ul'), others = ALTERNATIVES[set][c.name];
-  list.append(...others.map((alg) => Object.assign(document.createElement('li'), { textContent: alg })));
+  const items = others.map((alg) => [document.createElement('li'), alg]);
+  list.append(...items.map(([li]) => li));
   more.append(list);
-  button.onclick = () => { more.hidden = !more.hidden; button.setAttribute('aria-expanded', !more.hidden); };
+  let doing = null;
+  dd.paint = (follower) => {
+    doing = follower;
+    const alg = follower?.alg ?? c.alg, done = follower?.done ?? 0;
+    if (more.hidden) write(button, alg, done);
+    else for (const [el, own] of [[button, c.alg], ...items]) write(el, own, follower?.doneOf(own) ?? 0);
+  };
+  dd.paint(null);
+  button.onclick = () => { more.hidden = !more.hidden; button.setAttribute('aria-expanded', !more.hidden); dd.paint(doing); };
   dd.append(button, more);
   return dd;
+}
+
+// Follows your turns through every case on the page.
+const followers = new Map();
+let cards = [], making = 0;
+const active = () => !$('algView').hidden;
+/** Getting a case ready takes a few milliseconds, so they come one at a time. */
+function prepare() {
+  clearTimeout(making);
+  const card = active() && cards.find(({ key }) => !followers.has(key));
+  if (!card) return;
+  const { set, c, key } = card;
+  followers.set(key, new Follower([c.alg, ...ALTERNATIVES[set][c.name]], c.setup));
+  making = setTimeout(prepare);
+}
+function paint() {
+  for (const { key, dd, setup, c } of cards) {
+    const follower = followers.get(key);
+    dd.paint(follower);
+    write(setup, c.setup, follower?.setupDone ?? 0);
+  }
+}
+/** One quarter turn, see `Follower.turn`. */
+export function followTurn(move, held) {
+  if (!active()) return;
+  for (const { key } of cards) followers.get(key)?.turn(move, held);
+  paint();
+}
+export function followClear() {
+  for (const follower of followers.values()) follower.clear();
+  paint();
 }
 
 function show() {
@@ -71,6 +121,7 @@ function show() {
   const list = LIBRARY[current].filter((c) => !wanted || TITLES[current](c.name).toLowerCase().split(' ').some((w) => w === wanted)
     || (current === 'PLL' && c.name.toLowerCase().startsWith(wanted)) || TITLES[current](c.name).toLowerCase() === wanted);
   $('algCount').textContent = list.length ? `${list.length} ${list.length === 1 ? 'case' : 'cases'}` : 'No case with that name. Try a number, or a letter for PLL.';
+  cards = [];
   $('algList').replaceChildren(...list.map((c) => {
     const card = document.createElement('li');
     card.className = 'card';
@@ -79,7 +130,9 @@ function show() {
     title.textContent = TITLES[current](c.name);
     const facts = document.createElement('dl');
     const term = (name) => Object.assign(document.createElement('dt'), { textContent: name });
-    facts.append(term('Algorithm'), algorithm(current, c), term('Setup'), Object.assign(document.createElement('dd'), { textContent: c.setup, className: 'setup' }));
+    const dd = algorithm(current, c), setup = Object.assign(document.createElement('dd'), { className: 'setup' });
+    cards.push({ key: `${current} ${c.name}`, set: current, c, dd, setup });
+    facts.append(term('Algorithm'), dd, term('Setup'), setup);
     text.append(title, facts);
     if (current !== 'F2L') {
       const set = current, practice = document.createElement('button');
@@ -92,6 +145,8 @@ function show() {
     card.append(current === 'F2L' ? cornerView(c) : topView(c), text);
     return card;
   }));
+  followClear();
+  prepare();
 }
 
 for (const b of document.querySelectorAll('[data-set]')) b.onclick = () => { current = b.dataset.set; $('algSearch').value = ''; show(); };
@@ -120,6 +175,7 @@ function route() {
     if (hash === page) $(link).setAttribute('aria-current', 'page'); else $(link).removeAttribute('aria-current');
   }
   if (page === '#algorithms' && !$('algList').children.length) show();
+  else { followClear(); prepare(); }
 }
 addEventListener('hashchange', route);
 route();
