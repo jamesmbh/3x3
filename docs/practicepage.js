@@ -97,7 +97,9 @@ export function createPractice({ timesOf, onRun, onDelete }) {
     show();
   }
   function fillChoices() {
-    $('practiceCase').textContent = single() ? title(set, choice) : `All ${LIBRARY[set].length} cases`;
+    $('practiceAll').setAttribute('aria-pressed', !single());
+    $('practiceCase').setAttribute('aria-pressed', single());
+    $('practiceCase').textContent = single() ? title(set, choice) : 'Pick a case';
     for (const b of document.querySelectorAll('[data-practice]')) b.setAttribute('aria-pressed', b.dataset.practice === set);
   }
 
@@ -106,16 +108,12 @@ export function createPractice({ timesOf, onRun, onDelete }) {
     $('practicePicker').hidden = !open;
     $('practiceCase').setAttribute('aria-expanded', open);
     if (!open) return;
-    const button = (value, ...content) => {
+    $('practicePicker').replaceChildren(...LIBRARY[set].map((c) => {
       const b = document.createElement('button');
-      b.append(...content);
-      b.setAttribute('aria-pressed', value === choice);
-      b.onclick = () => { openPicker(false); choose(set, value); };
-      return b;
-    };
-    $('practicePicker').replaceChildren(button('all', `All ${LIBRARY[set].length} cases`), ...LIBRARY[set].map((c) => {
-      const b = button(c.name, picture(set, c.name), c.name);
+      b.append(picture(set, c.name), c.name);
       b.setAttribute('aria-label', title(set, c.name));
+      b.setAttribute('aria-pressed', c.name === choice);
+      b.onclick = () => { openPicker(false); choose(set, c.name); };
       return b;
     }));
     $('practicePicker').scrollTop = 0;
@@ -191,6 +189,7 @@ export function createPractice({ timesOf, onRun, onDelete }) {
     else if (drill.phase === 'solve' || drill.phase === 'setup') peeked = false;
     show();
   };
+  $('practiceAll').onclick = () => choose(set, 'all');
   $('practiceCase').onclick = () => openPicker($('practicePicker').hidden);
   addEventListener('pointerdown', (e) => { if (!e.target.closest('#practicePicker, #practiceCase')) openPicker(false); });
   addEventListener('keydown', (e) => {

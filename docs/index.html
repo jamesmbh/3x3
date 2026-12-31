@@ -31,15 +31,14 @@
   #algList { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 0 36px; }
   #algList .card { border-top: 1px solid var(--line); }
   #algList .small { margin-top: 6px; }
-  #practiceOrder, #practiceCase { width: 200px; max-width: 100%; background: var(--bg); }
-  #practiceOrder:not([hidden]), #practiceOrder[hidden] + #practiceCase { margin-left: auto; }
-  #practiceCase { display: flex; justify-content: space-between; align-items: center; height: 42px; padding: 8px 12px; border-color: var(--dim); font-weight: 400; }
+  #practiceOrder { width: 200px; background: var(--bg); }
+  #practiceOrder:not([hidden]), #practiceOrder[hidden] + #practiceAll { margin-left: auto; }
+  #practiceCase { display: flex; justify-content: space-between; align-items: center; width: 146px; }
   #practiceCase::after { content: ''; width: 7px; height: 7px; margin-bottom: 4px; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); }
   /* Opens over the page, so nothing moves. */
   #practiceView > .bar:first-child { position: relative; }
   #practicePicker { position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; width: min(620px, 100%); max-height: 70vh; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 4px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); box-shadow: 0 8px 24px #0006; }
   #practicePicker button { padding: 4px 2px; border-color: transparent; font-size: 13px; font-weight: 400; line-height: 1.3; }
-  #practicePicker button:first-child { grid-column: 1 / -1; padding: 6px; font-size: 14px; }
   #practicePicker button:hover { border-color: var(--dim); } #practicePicker button[aria-pressed=true] { border-color: var(--accent); }
   #practicePicker svg { display: block; width: 42px; height: 42px; margin: 0 auto 2px; }
   #practiceReps { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; max-width: 440px; margin: 10px 0 0; padding: 0; font-variant-numeric: tabular-nums; }
@@ -142,7 +141,7 @@
   input, select { font: inherit; width: 100%; height: 42px; padding: 8px 10px; border: 1px solid var(--dim); border-radius: 6px; background: none; color: inherit; }
   #macError, .formError { min-height: 24px; margin: 6px 0; color: light-dark(#a82a1c, #ff9b8c); }
   .row { display: flex; gap: 10px; justify-content: flex-end; }
-  @media (max-width: 700px) { #list .m { grid-row: 2; grid-column: 2 / -1; font-size: 14px; } #list .s { grid-row: 3; } #list .p { grid-row: 4; } .live { grid-template-columns: minmax(0, 1fr); gap: 8px; } #practiceOrder, #practiceCase { flex: 1 1 40%; min-width: 0; } #stage { height: 350px; } .over { position: static; width: auto; min-height: 24px; } }
+  @media (max-width: 700px) { #list .m { grid-row: 2; grid-column: 2 / -1; font-size: 14px; } #list .s { grid-row: 3; } #list .p { grid-row: 4; } .live { grid-template-columns: minmax(0, 1fr); gap: 8px; } #practiceOrder { flex: 1 1 40%; min-width: 0; } #practiceView #practiceAll { margin-left: 0; } #stage { height: 350px; } .over { position: static; width: auto; min-height: 24px; } }
 </style>
 <main>
   <header>
@@ -224,7 +223,8 @@
     <div class="bar">
       <button class="set" data-practice="OLL">OLL</button><button class="set" data-practice="PLL">PLL</button>
       <select id="practiceOrder" aria-label="Order"><option value="shuffle">Shuffled</option><option value="name">By name</option><option value="slow">Slowest to fastest</option><option value="fast">Fastest to slowest</option></select>
-      <button id="practiceCase" aria-haspopup="true" aria-expanded="false" aria-controls="practicePicker"></button>
+      <button id="practiceAll" class="set">All cases</button>
+      <button id="practiceCase" class="set" aria-haspopup="true" aria-expanded="false" aria-controls="practicePicker"></button>
       <div id="practicePicker" hidden></div>
     </div>
     <div class="card">
